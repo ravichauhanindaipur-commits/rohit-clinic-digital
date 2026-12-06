@@ -778,7 +778,9 @@
     /* Scroll reveal, 3D tilt and the WebGL scene are all deferred until
        after load so they never compete with the critical rendering path. */
     function startEnhancements() {
-      var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 400); };
+      var idle = window.requestIdleCallback
+        ? function (fn) { return window.requestIdleCallback(fn, { timeout: 2500 }); }
+        : function (fn) { return window.setTimeout(fn, 400); };
       idle(function () {
         initReveal();
         initTilt();
