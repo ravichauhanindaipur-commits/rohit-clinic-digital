@@ -19,5 +19,7 @@ __pycache__/
 venv/
 
 # Node dev tooling (tests only, never shipped)
+node_modules
 node_modules/
 .shots/
+*.tgz
