@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rohit Health Care Center">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#06514d"/>
+      <stop offset="0.55" stop-color="#0a857c"/>
+      <stop offset="1" stop-color="#10a196"/>
+    </linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9f4ef"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#g)"/>
+  <path d="M26 13h12a3 3 0 0 1 3 3v10h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H36v10a3 3 0 0 1-3 3H26a3 3 0 0 1-3-3V34H13a3 3 0 0 1-3-3V19a3 3 0 0 1 3-3h10V16a3 3 0 0 1 3-3Z" fill="url(#s)"/>
+  <path d="M14 34h8l3-7 5 14 3.5-9 2.5 5h6" fill="none" stroke="#06514d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
