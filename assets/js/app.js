@@ -160,6 +160,7 @@
       lastFocused = doc.activeElement;
       drawer.classList.add("is-open");
       drawer.removeAttribute("aria-hidden");
+      if ("inert" in drawer) drawer.inert = false;
       doc.body.classList.add("is-locked");
       toggle.setAttribute("aria-expanded", "true");
       var first = drawer.querySelector("a, button");
@@ -169,6 +170,7 @@
     function shut(returnFocus) {
       drawer.classList.remove("is-open");
       drawer.setAttribute("aria-hidden", "true");
+      if ("inert" in drawer) drawer.inert = true;
       doc.body.classList.remove("is-locked");
       toggle.setAttribute("aria-expanded", "false");
       if (returnFocus && lastFocused && lastFocused.focus) lastFocused.focus();
@@ -346,6 +348,8 @@
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) lowPower = true;
     if (window.innerWidth < 640) lowPower = true;
 
+    /* The scene is loaded after the page has settled so it never competes
+       with the critical rendering path. */
     var s = doc.createElement("script");
     s.src = new URL("scene3d.js", scriptEl ? scriptEl.src : baseUrl + "assets/js/app.js").href;
     s.async = true;
@@ -706,8 +710,13 @@
     initTilt();
     initHeroParallax();
     initAppointment();
-    var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 350); };
-    idle(function () { initScene(); });
+    /* Wait for load (plus an idle slot) before starting the WebGL scene. */
+    function startScene() {
+      var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 400); };
+      idle(function () { initScene(); });
+    }
+    if (doc.readyState === "complete") startScene();
+    else window.addEventListener("load", startScene, { once: true });
   }
 
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot);

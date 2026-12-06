@@ -134,6 +134,9 @@ button, input, select, textarea {
   color: inherit;
 }
 
+/* Only two Hind weights are shipped; bold body text uses the 600 face. */
+strong, b { font-weight: 600; }
+
 button { cursor: pointer; }
 
 svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -572,8 +575,6 @@ h4 { font-size: 1.02rem; }
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: var(--sh-sm);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 .trust-card__icon {
   width: 34px;
@@ -1139,7 +1140,8 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
   grid-template-columns: 1.4fr 1fr 1fr 1.1fr;
   gap: clamp(1.6rem, 4vw, 3rem);
 }
-.site-footer h4 {
+.site-footer h2,
+.site-footer h3 {
   color: #fff;
   font-size: 0.82rem;
   letter-spacing: 0.14em;

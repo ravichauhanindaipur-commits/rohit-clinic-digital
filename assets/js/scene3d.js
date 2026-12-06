@@ -375,19 +375,26 @@
       gl.clearColor(0, 0, 0, 0);
     }
 
-    /* --- sizing --------------------------------------------------------- */
+    /* --- sizing ---------------------------------------------------------
+       The canvas box is measured only when it can have changed — reading
+       getBoundingClientRect() every frame forces a synchronous reflow. */
+    let viewW = 1;
+    let viewH = 1;
+    let needsResize = true;
+
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(1, Math.round(rect.height));
+      viewW = Math.max(1, rect.width);
+      viewH = Math.max(1, rect.height);
       const dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 1.6);
-      const cw = Math.round(w * dpr);
-      const ch = Math.round(h * dpr);
+      const cw = Math.round(viewW * dpr);
+      const ch = Math.round(viewH * dpr);
       if (canvas.width !== cw || canvas.height !== ch) {
         canvas.width = cw;
         canvas.height = ch;
       }
       gl.viewport(0, 0, cw, ch);
+      needsResize = false;
     }
 
     function bindAttribs(posBuf, colBuf, normalBufRef) {
@@ -407,11 +414,10 @@
     /* --- frame ---------------------------------------------------------- */
     function draw(time) {
       if (!program || gl.isContextLost()) return;
-      resize();
+      if (needsResize) resize();
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-      const rect = canvas.getBoundingClientRect();
-      const aspect = Math.max(0.2, rect.width / Math.max(1, rect.height));
+      const aspect = Math.max(0.2, viewW / viewH);
       const fov = (42 * Math.PI) / 180;
       const halfV = Math.tan(fov / 2);
       /* Adaptive camera distance: the helix always fits, whatever the aspect
@@ -513,7 +519,7 @@
       if (document.hidden) stopLoop();
       else if (visible && !reduced) startLoop();
     });
-    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("resize", function () { needsResize = true; }, { passive: true });
 
     canvas.addEventListener("webglcontextlost", function (e) {
       e.preventDefault();

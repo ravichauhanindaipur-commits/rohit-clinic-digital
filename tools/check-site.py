@@ -71,6 +71,8 @@ class Audit(HTMLParser):
         self.lang = ""
         self.html_attrs: dict[str, str] = {}
         self.anchors_text: list[str] = []
+        self.heading_sequence: list[str] = []
+        self.hidden_focusable: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -90,6 +92,7 @@ class Audit(HTMLParser):
             self.headings.append(tag)
             if tag == "h1":
                 self.h1 += 1
+            self.heading_sequence.append(tag)
         if tag == "a" and "href" in a:
             self.links.append(a["href"])
         if tag == "img":
@@ -227,6 +230,15 @@ def check_page(rel: str) -> None:
             err(rel, f"form control #{i} has no id (label association impossible)")
         elif iid not in a.labels:
             warn(rel, f"form control '{iid}' has no matching <label for>")
+    # heading order must not skip a level
+    prev = 0
+    for h in a.heading_sequence:
+        level = int(h[1])
+        if prev and level > prev + 1:
+            err(rel, f"heading order skips a level: {a.heading_sequence}")
+            break
+        prev = level
+
     if "skip-link" not in html:
         warn(rel, "no skip link")
     if 'name="viewport"' not in html:

@@ -107,7 +107,7 @@ def services_body():
             f'''      <article class="card" data-reveal>
         <div class="card__body">
           <span class="card__icon"><svg aria-hidden="true"><use href="#{icon}"></use></svg></span>
-          <h3 style="margin-top:1rem"><span data-t="hi">{hi}</span><span data-t="en">{en}</span></h3>
+          <h2 style="margin-top:1rem;font-size:1.2rem"><span data-t="hi">{hi}</span><span data-t="en">{en}</span></h2>
           <p><span data-t="hi">{hi_p}</span><span data-t="en">{en_p}</span></p>
           <ul class="checklist" style="margin:1.1rem 0 0">{lis}</ul>
         </div>
@@ -347,7 +347,7 @@ def build_appointment():
       </div>
 
       <div class="form-card" data-reveal>
-        <h3><span data-t="hi">अपॉइंटमेंट / पूछताछ</span><span data-t="en">Appointment / enquiry</span></h3>
+        <h2 style="font-size:1.45rem"><span data-t="hi">अपॉइंटमेंट / पूछताछ</span><span data-t="en">Appointment / enquiry</span></h2>
         <p class="lead" style="font-size:.95rem"><span data-t="hi">कृपया आवश्यक जानकारी भरें।</span><span data-t="en">Please fill in the required details.</span></p>
 {APPOINTMENT_FORM}
       </div>

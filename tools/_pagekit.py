@@ -64,7 +64,7 @@ def header(prefix, home):
 
   <header class="site-header" data-header>
     <div class="container nav">
-      <a class="brand" href="{home}" aria-label="Rohit Health Care Center — Home">
+      <a class="brand" href="{home}" aria-label="Rohit Health Care Center">
         <span class="brand__mark"><svg aria-hidden="true"><use href="#i-cross"></use></svg></span>
         <span class="brand__text">
           <span class="brand__name">ROHIT HEALTH CARE CENTER</span>
@@ -91,7 +91,7 @@ def header(prefix, home):
     </div>
   </header>
 
-  <div class="drawer" id="mobile-drawer" data-drawer aria-hidden="true">
+  <div class="drawer" id="mobile-drawer" data-drawer aria-hidden="true" inert>
     <div class="drawer__top">
       <span class="brand">
         <span class="brand__mark"><svg aria-hidden="true"><use href="#i-cross"></use></svg></span>
@@ -146,12 +146,12 @@ def footer(prefix, home):
         </div>
 
         <nav aria-label="Footer quick links">
-          <h4>{bi("त्वरित नेविगेशन", "Quick navigation")}</h4>
+          <h2>{bi("त्वरित नेविगेशन", "Quick navigation")}</h2>
           <div class="footer__links">{links}</div>
         </nav>
 
         <div>
-          <h4>{bi("सेवाएँ", "Services")}</h4>
+          <h2>{bi("सेवाएँ", "Services")}</h2>
           <div class="footer__links">
             <a href="{home}#services">{bi("सामान्य परामर्श", "General consultation")}</a>
             <a href="{home}#services">{bi("बुखार और सामान्य बीमारी", "Fever &amp; common illness")}</a>
@@ -163,7 +163,7 @@ def footer(prefix, home):
         </div>
 
         <div>
-          <h4>{bi("संपर्क", "Contact")}</h4>
+          <h2>{bi("संपर्क", "Contact")}</h2>
           <ul class="footer__contact">
             <li><svg aria-hidden="true"><use href="#i-pin"></use></svg><span>{bi("मार्केट इंदौईपुर, रामनगर, अम्बेडकर नगर, उत्तर प्रदेश, भारत", "Market Indaipur, Ramnagar, Ambedkar Nagar, Uttar Pradesh, India")}</span></li>
             <li><svg aria-hidden="true"><use href="#i-phone"></use></svg><a data-phone-link href="tel:+919621216695">+91 96212 16695</a></li>
@@ -242,7 +242,6 @@ def page(*, path, prefix, title, description, canonical, og_image, jsonld, body,
 <link rel="manifest" href="{prefix}site.webmanifest">
 <link rel="preload" href="{prefix}assets/fonts/hind-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{prefix}assets/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{prefix}assets/fonts/hind-700-devanagari.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{prefix}assets/fonts/hind-400-devanagari.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{prefix}assets/fonts/fonts.css">
 <link rel="stylesheet" href="{prefix}assets/css/main.css">
