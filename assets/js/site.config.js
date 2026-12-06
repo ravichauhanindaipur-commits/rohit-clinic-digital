@@ -104,6 +104,15 @@ window.RHC_CONFIG = {
   bookingToken: "",
 
   /**
+   * CONFIG: which renderer draws the hero 3D scene.
+   *   "auto"  (default) probe WebGL and fall back to Canvas 2D if needed
+   *   "webgl" force the WebGL backend
+   *   "2d"    force the Canvas 2D backend
+   * Use "2d" if a device's WebGL driver misbehaves.
+   */
+  sceneBackend: "auto",
+
+  /**
    * Machine-readable summary of the integrations that are live. Kept in sync
    * with the values above so the state of the site can be checked at a
    * glance (and by tools/check-site.py).

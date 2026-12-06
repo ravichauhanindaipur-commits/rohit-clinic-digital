@@ -1,12 +1,14 @@
 {
   "name": "rohit-clinic-digital-tests",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Developer-only test harness for the Rohit Clinic Digital website (not a runtime dependency).",
   "scripts": {
     "test": "node dom.test.js && node scene3d.test.js && node projection.test.js",
     "test:visual": "node visual.test.js",
-    "test:browser": "node browser.test.js"
+    "test:backend": "node scene-backend.test.js",
+    "test:browser": "node browser.test.js",
+    "test:audit": "node production-audit.test.js"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

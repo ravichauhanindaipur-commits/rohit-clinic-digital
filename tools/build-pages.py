@@ -773,6 +773,7 @@ def build_404():
         description="Page not found. Return to Rohit Health Care Center, Market Indaipur - general physician and health consultation, open daily 9 AM - 8 PM.",
         canonical=url(""),
         og_image=OG,
+        robots="noindex, follow",
         jsonld=dump({
             "@context": "https://schema.org",
             "@type": "WebPage",

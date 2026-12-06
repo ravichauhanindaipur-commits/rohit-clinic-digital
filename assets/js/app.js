@@ -515,9 +515,17 @@
     loadScript(sceneScriptUrl("scene-core.js"), function (ok) {
       if (!ok || !window.RHCCore) return;
 
+      var forced = (CFG.sceneBackend || "auto").toLowerCase();
       var useWebGL = false;
       var gl = null;
-      if (window.WebGLRenderingContext && !lowPowerDevice() && webglWorks()) {
+      if (forced === "2d") {
+        loadScript(sceneScriptUrl("scene2d.js"), function (loaded) {
+          if (loaded) startSceneBackend(canvas, "2d");
+        });
+        return;
+      }
+      if (window.WebGLRenderingContext &&
+          (forced === "webgl" || (!lowPowerDevice() && webglWorks()))) {
         try {
           gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
             || canvas.getContext("experimental-webgl");

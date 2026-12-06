@@ -1280,8 +1280,21 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
    19. UTILITIES
    ========================================================================== */
 .small { font-size: 0.9rem; }
-.topbar__lang button { color: #9cc7c0; font: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+/* Comfortable touch targets (WCAG 2.2 asks for at least 24x24 CSS px). */
+.topbar__lang button {
+  color: #9cc7c0;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  min-height: 28px;
+  min-width: 34px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
 .topbar__lang button[aria-pressed="true"] { color: var(--teal-300); font-weight: 600; }
+.topbar__lang button:hover { color: #d8f3ee; background: rgba(255, 255, 255, 0.08); }
 
 .visually-hidden {
   position: absolute !important;
