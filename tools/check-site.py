@@ -176,6 +176,9 @@ def check_page(rel: str) -> None:
         err(rel, "canonical must be absolute https")
     if "robots" not in a.meta:
         warn(rel, "missing robots meta")
+    csp_count = html.count('http-equiv="Content-Security-Policy"')
+    if csp_count != 1:
+        err(rel, f"expected exactly one Content-Security-Policy meta tag, found {csp_count}")
     for key in ("og:title", "og:description", "og:image", "og:url", "og:type",
                 "twitter:card", "twitter:title", "twitter:description", "twitter:image"):
         if key not in a.meta:
