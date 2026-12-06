@@ -73,6 +73,12 @@ python tools/check-site.py
 # Regenerate the supporting pages from tools/build-pages.py
 python tools/build-pages.py
 
+# Verify that the committed pages still match the generator
+python tools/build-pages.py --check
+
+# Optional developer test harness (needs npm, never shipped to visitors)
+cd tools/tests && npm install && npm test
+
 # Existing diagnostic agents (read-only; they audit the live deployment)
 python -m pip install requests beautifulsoup4
 python master-aco-agent/main.py

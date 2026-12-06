@@ -1,0 +1,28 @@
+# Test suite
+
+Optional developer tooling for the Rohit Clinic Digital website. The site
+itself has **no runtime dependencies** — these tests are only needed when
+changing the code.
+
+```bash
+npm install jsdom puppeteer-core        # dev-only
+python3 -m http.server 8765 --bind 127.0.0.1 &
+
+node tools/tests/dom.test.js          # DOM behaviour: nav, drawer, language,
+                                      # appointment validation, spam trap
+node tools/tests/scene3d.test.js      # WebGL engine against a mock context
+node tools/tests/projection.test.js   # 3D projection maths (does it fit?)
+node tools/tests/browser.test.js      # real browser: layout, a11y, links,
+                                      # console errors on 6 pages x 3 viewports
+```
+
+| File | What it covers |
+| --- | --- |
+| `dom.test.js` | Loads every page in jsdom and asserts: contact links come from the config, the language switch hides/shows the right copy, the mobile drawer opens/closes and locks the body, the appointment form rejects empty input and invalid phone numbers, opens WhatsApp with a pre-filled message, shows no false confirmation, and blocks the honeypot. |
+| `scene3d.test.js` | Runs `assets/js/scene3d.js` against a mock WebGL context: checks the shader/program setup, that the helix is drawn in a single call, that matrices contain no non-finite values, that the low-power tier works and that a missing WebGL implementation returns `null` instead of throwing. |
+| `projection.test.js` | Recomputes the scene's matrix pipeline and verifies the helix fits inside the viewport at every aspect ratio and extends past the photo card. |
+| `browser.test.js` | Drives real Chromium over every page at desktop, tablet and mobile widths: no horizontal overflow, one `<h1>`, meta description length, canonical, JSON-LD, image alt text, correct `tel:`/WhatsApp links, the drawer, the 3D scene behaviour and a clean console. Point it at a live deployment with `BASE=https://…`. |
+
+The environment-independent gate is `python tools/check-site.py`, which needs no
+Node.js at all and validates markup, SEO, structured data, accessibility,
+internal links, assets and JavaScript syntax.
