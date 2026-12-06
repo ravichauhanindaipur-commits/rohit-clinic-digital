@@ -138,9 +138,17 @@ WhatsApp themselves — useful when they do not want personal data in a link.
 * Self-hosted, subsetted, `font-display: swap` fonts with preload hints.
 * AVIF → WebP → JPG image fallbacks, explicit dimensions (no layout shift),
   `loading="lazy"` below the fold, `fetchpriority="high"` on the hero.
-* The 3D scene is loaded **only** when WebGL is available, motion is allowed and
-  the device is not low-powered; it pauses when off-screen or when the tab is
-  hidden, and caps device pixel ratio.
+* The 3D scene is loaded **only** when WebGL is available and motion is allowed,
+  and it starts after the `load` event so it never competes with the critical
+  rendering path. The whole helix is merged into a **single draw call**, the
+  frame rate is capped at 30 fps (24 fps on low-power devices) and the device
+  pixel ratio is capped at 1.25x.
+* The scene is **self-limiting**: it measures the cost of its own draw calls and
+  automatically drops to half resolution, then freezes on a single composed
+  frame, if the device cannot keep up. Constrained devices get the composed
+  frame without a running animation, and the scene replays on pointer or
+  touch interaction. A CSS-only accent orb renders underneath the canvas at
+  all times, so the hero never looks empty.
 * No render-blocking third-party requests; no third-party JavaScript at all.
 * A strict Content-Security-Policy meta tag is set on every page.
 

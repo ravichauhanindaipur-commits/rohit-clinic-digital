@@ -356,7 +356,23 @@
     s.onload = function () {
       if (!window.RHC3D) return;
       var scene = window.RHC3D.init(canvas, { lowPower: lowPower, gl: gl });
-      if (scene) canvas.classList.add("is-live");
+      if (!scene) return;
+      canvas.classList.add("is-live");
+      /* Moving the pointer over the hero replays the scene briefly, so the
+         3D stays interactive without running continuously. */
+      var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
+      if (stage && scene.play) {
+        var last = 0;
+        var replay = function (event) {
+          var now = event.timeStamp || 0;
+          if (now - last < 140) return;
+          last = now;
+          scene.play(900);
+        };
+        stage.addEventListener("pointermove", replay, { passive: true });
+        stage.addEventListener("pointerdown", replay, { passive: true });
+        stage.addEventListener("touchstart", replay, { passive: true });
+      }
     };
     doc.head.appendChild(s);
   }

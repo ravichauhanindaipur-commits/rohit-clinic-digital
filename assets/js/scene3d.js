@@ -239,9 +239,9 @@
     let program = null;
     let attrPos = 0, attrNormal = 0, attrColor = 0;
     let uMVP = null, uNormalMat = null, uTint = null, uOpacity = null, uGlow = null;
-    let sphereBuf = null, normalBuf = null, colorBuf = null;
+    let mergedBuf = null, mergedNrmBuf = null, mergedColBuf = null;
+    let mergedCount = 0;
     let lineBuf = null, lineColBuf = null, partBuf = null, partColBuf = null;
-    let sphereCount = 0;
     let nodes = [];
     const RADIUS_C = 1.15;
     const HEIGHT_C = 3.2;
@@ -288,16 +288,8 @@
       uOpacity = gl.getUniformLocation(program, "uOpacity");
       uGlow = gl.getUniformLocation(program, "uGlow");
 
-      const sphere = buildSphere(lowPower ? 6 : 10, lowPower ? 9 : 14);
-      sphereCount = sphere.pos.length / 3;
-
-      sphereBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, sphereBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, sphere.pos, gl.STATIC_DRAW);
-      normalBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, normalBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, sphere.nrm, gl.STATIC_DRAW);
-      colorBuf = gl.createBuffer();
+      const sphere = buildSphere(lowPower ? 6 : 8, lowPower ? 9 : 11);
+      const vertsPerSphere = sphere.pos.length / 3;
 
       /* helix nodes */
       const NODES = lowPower ? 18 : 26;
@@ -327,6 +319,40 @@
         nodes.push({ x, y, z, col, size });
         nodes.push({ x: -x, y, z: -z, col, size: size * 0.86 });
       }
+
+      /* Merge every bead into a single buffer: one draw call for the whole
+         helix instead of one per bead. */
+      const mergedPos = new Float32Array(nodes.length * vertsPerSphere * 3);
+      const mergedNrm = new Float32Array(nodes.length * vertsPerSphere * 3);
+      const mergedCol = new Float32Array(nodes.length * vertsPerSphere * 3);
+      let w = 0;
+      for (let n = 0; n < nodes.length; n++) {
+        const node = nodes[n];
+        for (let v = 0; v < vertsPerSphere; v++) {
+          const o = v * 3;
+          mergedPos[w] = node.x + sphere.pos[o] * node.size;
+          mergedPos[w + 1] = node.y + sphere.pos[o + 1] * node.size;
+          mergedPos[w + 2] = node.z + sphere.pos[o + 2] * node.size;
+          mergedNrm[w] = sphere.nrm[o];
+          mergedNrm[w + 1] = sphere.nrm[o + 1];
+          mergedNrm[w + 2] = sphere.nrm[o + 2];
+          mergedCol[w] = node.col[0];
+          mergedCol[w + 1] = node.col[1];
+          mergedCol[w + 2] = node.col[2];
+          w += 3;
+        }
+      }
+      mergedCount = nodes.length * vertsPerSphere;
+
+      mergedBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, mergedBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mergedPos, gl.STATIC_DRAW);
+      mergedNrmBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, mergedNrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mergedNrm, gl.STATIC_DRAW);
+      mergedColBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, mergedColBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mergedCol, gl.STATIC_DRAW);
 
       /* rungs */
       const linePos = [];
@@ -381,12 +407,13 @@
     let viewW = 1;
     let viewH = 1;
     let needsResize = true;
+    let renderScale = 1;
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
       viewW = Math.max(1, rect.width);
       viewH = Math.max(1, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25) * renderScale;
       const cw = Math.round(viewW * dpr);
       const ch = Math.round(viewH * dpr);
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -432,16 +459,18 @@
       const tilt = -0.16 + Math.sin(t * 0.32) * 0.05;
       const floatY = Math.sin(t * 0.55) * 0.07;
 
-      /* rungs */
-      gl.uniform1f(uOpacity, 0.42);
-      gl.uniform1f(uGlow, 0.2);
-      gl.uniform3f(uTint, 1, 1, 1);
+      /* one rigid transform for beads, rungs and particles */
       compose(model, [0, floatY, 0], tilt, spin, 1);
       mat3FromMat4(normalMat, model);
       gl.uniformMatrix3fv(uNormalMat, false, normalMat);
       multiply(mvp, proj, view);
       multiply(mvp, mvp, model);
       gl.uniformMatrix4fv(uMVP, false, mvp);
+
+      /* rungs */
+      gl.uniform1f(uOpacity, 0.42);
+      gl.uniform1f(uGlow, 0.2);
+      gl.uniform3f(uTint, 1, 1, 1);
       bindAttribs(lineBuf, lineColBuf);
       gl.drawArrays(gl.LINES, 0, linePositions.length / 3);
 
@@ -451,23 +480,13 @@
       bindAttribs(partBuf, partColBuf);
       gl.drawArrays(gl.POINTS, 0, particleCount);
 
-      /* helix nodes */
+      /* the whole helix is one rigid transform, so every bead is drawn in a
+         single call instead of one call per bead */
       gl.uniform1f(uOpacity, 0.95);
       gl.uniform1f(uGlow, 0.32);
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        compose(model, [n.x, n.y + floatY, n.z], 0, 0, n.size);
-        mat3FromMat4(normalMat, model);
-        gl.uniformMatrix3fv(uNormalMat, false, normalMat);
-        multiply(mvp, proj, view);
-        multiply(mvp, mvp, model);
-        gl.uniformMatrix4fv(uMVP, false, mvp);
-        gl.uniform3f(uTint, 1, 1, 1);
-        gl.bindBuffer(gl.ARRAY_BUFFER, colorBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n.col), gl.DYNAMIC_DRAW);
-        bindAttribs(sphereBuf, colorBuf, normalBuf);
-        gl.drawArrays(gl.TRIANGLES, 0, sphereCount);
-      }
+      gl.uniform3f(uTint, 1, 1, 1);
+      bindAttribs(mergedBuf, mergedColBuf, mergedNrmBuf);
+      gl.drawArrays(gl.TRIANGLES, 0, mergedCount);
     }
 
     /* --- loop ----------------------------------------------------------- */
@@ -477,16 +496,63 @@
     const start = performance.now();
 
     /* Cap the frame rate: a 3D accent does not need 60 fps and the cap
-       roughly halves the main-thread cost on mid-range devices. */
-    const frameBudget = lowPower ? 1000 / 24 : 1000 / 30;
+       roughly halves the main-thread cost on mid-range devices.
+
+       The loop also watches its own frame pacing. If the device cannot keep
+       up, the scene first drops to a lower resolution and frame rate and
+       then freezes on a single composed frame, so the 3D accent can never
+       compromise the responsiveness of the page. */
+    let frameBudget = lowPower ? 1000 / 24 : 1000 / 30;
     let lastFrame = 0;
+    let samples = 0;
+    let totalTime = 0;
+    let frames = 0;
+    let playUntil = 0;
+
+    /* play(ms) runs the animation for a bounded window. At idle the scene
+       keeps its last composed frame, so it costs nothing between
+       interactions. */
+    function play(ms) {
+      playUntil = Math.max(playUntil, performance.now() + (ms || 1500));
+      startLoop();
+    }
 
     function frame(now) {
       if (!running) return;
       raf = requestAnimationFrame(frame);
-      if (now - lastFrame < frameBudget) return;
+      const delta = now - lastFrame;
+      if (delta < frameBudget) return;
       lastFrame = now;
+
+      /* The cost of the draw call itself is the honest signal: on a device
+         that cannot rasterise the scene the call blocks, and we can react
+         immediately instead of guessing from the device model. */
+      const t0 = performance.now();
       draw(now);
+      const cost = performance.now() - t0;
+      frames++;
+      totalTime += cost;
+      samples++;
+
+      if (samples >= 4) {
+        const avg = totalTime / samples;
+        samples = 0;
+        totalTime = 0;
+        if (avg > 60) {
+          /* Too slow for this device: keep the composed frame and stop. */
+          stopLoop();
+          return;
+        } else if (avg > 22 && renderScale > 0.5) {
+          renderScale = 0.5;
+          frameBudget = 1000 / 12;
+          needsResize = true;
+        }
+      }
+
+      if (playUntil && now > playUntil) {
+        playUntil = 0;
+        stopLoop();
+      }
     }
     function startLoop() {
       if (running || reduced) return;
@@ -507,15 +573,22 @@
 
     if (reduced) {
       draw(start);
+    } else if (lowPower) {
+      /* Constrained devices get the composed frame without a running
+         animation: the 3D depth stays, the main thread stays free, and the
+         CSS accent behind it carries the motion. */
+      renderScale = 0.75;
+      needsResize = true;
+      draw(start);
     } else {
-      startLoop();
+      play(2600);
     }
 
     if (typeof window.IntersectionObserver === "function") {
       const io = new IntersectionObserver(
         (entries) => {
           visible = entries[0].isIntersecting;
-          if (visible && !reduced && !document.hidden) startLoop();
+          if (visible && !reduced && !lowPower && !document.hidden) play(1800);
           else stopLoop();
         },
         { threshold: 0.01 }
@@ -524,7 +597,7 @@
     }
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) stopLoop();
-      else if (visible && !reduced) startLoop();
+      else if (visible && !reduced && !lowPower) play(1200);
     });
     window.addEventListener("resize", function () { needsResize = true; }, { passive: true });
 
@@ -550,6 +623,7 @@
       draw: draw,
       stop: stopLoop,
       start: startLoop,
+      play: play,
       rebuild: setup
     };
   }
