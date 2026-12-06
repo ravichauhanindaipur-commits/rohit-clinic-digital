@@ -215,7 +215,7 @@ def page(*, path, prefix, title, description, canonical, og_image, jsonld, body,
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#053f3c">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: https://maps.google.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src https://maps.google.com; connect-src 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: https://maps.google.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src https://maps.google.com https://www.google.com; connect-src 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="color-scheme" content="light">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <title>{title}</title>
