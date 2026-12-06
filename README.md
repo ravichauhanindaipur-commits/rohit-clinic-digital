@@ -19,7 +19,7 @@ dependency — the site is a folder of files that GitHub Pages serves directly.
 | --- | --- |
 | Framework | None (static HTML/CSS/JS) |
 | Runtime dependencies | None |
-| 3D | Custom zero-dependency WebGL renderer (`assets/js/scene3d.js`) |
+| 3D | Shared scene core with a WebGL backend and a Canvas 2D fallback |
 | Fonts | Self-hosted Manrope (variable) + Hind (latin + devanagari subsets) |
 | Images | Local AVIF / WebP / JPG with `<picture>` + `srcset` |
 | Hosting | GitHub Pages (project path `/rohit-clinic-digital/`) |
@@ -48,7 +48,9 @@ dependency — the site is a folder of files that GitHub Pages serves directly.
 │   ├── js/
 │   │   ├── site.config.js      # ⭐ Single source of truth for clinic details
 │   │   ├── app.js              # Nav, language, reveal, tilt, forms, 3D bootstrap
-│   │   └── scene3d.js          # WebGL medical double-helix renderer
+│   │   ├── scene-core.js       # Shared 3D model, camera, lighting, loop policy
+│   │   ├── scene3d.js          # WebGL backend (one draw call for the helix)
+│   │   └── scene2d.js          # Canvas 2D backend (universal fallback)
 │   ├── fonts/                  # Self-hosted woff2 + fonts.css (unicode-range split)
 │   └── img/                    # AVIF/WebP/JPG imagery, icons, OG cover
 │
@@ -77,7 +79,10 @@ python tools/build-pages.py
 python tools/build-pages.py --check
 
 # Optional developer test harness (needs npm, never shipped to visitors)
-cd tools/tests && npm install && npm test
+cd tools/tests && npm install
+npm test            # DOM behaviour, 3D engine, projection maths
+npm run test:visual # real-browser pixel verification of the 3D hero
+npm run test:browser # 6 pages x 3 viewports in Chromium
 
 # Existing diagnostic agents (read-only; they audit the live deployment)
 python -m pip install requests beautifulsoup4
@@ -96,9 +101,12 @@ phone, WhatsApp number, address, opening hours, Maps query and the optional
 booking endpoint. The phone and WhatsApp links on every page are generated from
 that file at runtime, so a number change only needs one edit.
 
-See **[CONFIGURATION.md](CONFIGURATION.md)** for the placeholders that still need
-real values (backend booking endpoint, optional e-mail address) and for the
-content-editing guide.
+See **[CONFIGURATION.md](CONFIGURATION.md)** for the three placeholders that
+still need real values — the **booking backend endpoint**, the **clinic e-mail
+address** and the **exact Google Maps pin** — with the exact steps to complete
+each one, plus the content-editing guide. All three are empty today: the site
+publishes no e-mail link at all and says plainly that the map is an area
+search rather than an exact pin.
 
 ---
 
@@ -144,11 +152,16 @@ WhatsApp themselves — useful when they do not want personal data in a link.
 * Self-hosted, subsetted, `font-display: swap` fonts with preload hints.
 * AVIF → WebP → JPG image fallbacks, explicit dimensions (no layout shift),
   `loading="lazy"` below the fold, `fetchpriority="high"` on the hero.
-* The 3D scene is loaded **only** when WebGL is available and motion is allowed,
-  and it starts after the `load` event so it never competes with the critical
-  rendering path. The whole helix is merged into a **single draw call**, the
-  frame rate is capped at 30 fps (24 fps on low-power devices) and the device
-  pixel ratio is capped at 1.25x.
+* The 3D scene starts after the `load` event so it never competes with the
+  critical rendering path. The whole helix is merged into a **single draw
+  call**, the frame rate is capped at 30 fps (24 fps on low-power devices) and
+  the device pixel ratio is capped at 1.25x.
+* Two interchangeable backends share one model, camera and lighting model
+  (`assets/js/scene-core.js`): a WebGL renderer and a Canvas 2D renderer.
+  `app.js` probes WebGL with a real pixel read-back and only uses it when the
+  implementation actually renders — otherwise the Canvas 2D backend takes over,
+  so a device with a broken or blocklisted WebGL driver still sees the 3D
+  layer instead of an empty area.
 * The scene is **self-limiting**: it measures the cost of its own draw calls and
   automatically drops to half resolution, then freezes on a single composed
   frame, if the device cannot keep up. Constrained devices get the composed

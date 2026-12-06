@@ -457,7 +457,7 @@ CONTACT_CARD = '''
               <div>
                 <strong><span data-t="hi">क्लिनिक का पता</span><span data-t="en">Clinic address</span></strong>
                 <span><span data-t="hi">मार्केट इंदौईपुर, रामनगर, अम्बेडकर नगर, उत्तर प्रदेश, भारत</span><span data-t="en">Market Indaipur, Ramnagar, Ambedkar Nagar, Uttar Pradesh, India</span></span><br>
-                <a style="color:var(--teal-700);font-weight:600" href="https://www.google.com/maps/search/?api=1&amp;query=Rohit%20Health%20Care%20Center%20Market%20Indaipur%20Ramnagar%20Ambedkar%20Nagar%20Uttar%20Pradesh" target="_blank" rel="noopener noreferrer"><span data-t="hi">Google Maps में खोलें</span><span data-t="en">Open in Google Maps</span> ↗</a>
+                <a data-maps-link style="color:var(--teal-700);font-weight:600" href="https://www.google.com/maps/search/?api=1&amp;query=Rohit%20Health%20Care%20Center%20Market%20Indaipur%20Ramnagar%20Ambedkar%20Nagar%20Uttar%20Pradesh" target="_blank" rel="noopener noreferrer"><span data-t="hi">Google Maps में खोलें</span><span data-t="en">Open in Google Maps</span> ↗</a>
               </div>
             </div>
             <div class="contact-row">
@@ -466,6 +466,13 @@ CONTACT_CARD = '''
                 <strong><span data-t="hi">फोन</span><span data-t="en">Phone</span></strong>
                 <a data-phone-link href="tel:+919621216695">+91 96212 16695</a><br>
                 <span><span data-t="hi">टैप करके कॉल करें</span><span data-t="en">Tap to call the clinic</span></span>
+              </div>
+            </div>
+            <div class="contact-row" data-optional-email>
+              <span class="contact-row__icon"><svg aria-hidden="true"><use href="#i-mail"></use></svg></span>
+              <div>
+                <strong><span data-t="hi">ईमेल</span><span data-t="en">Email</span></strong>
+                <a data-mail-link href="#"><span data-t="hi">ईमेल भेजें</span><span data-t="en">Send an email</span></a>
               </div>
             </div>
             <div class="contact-row">
@@ -502,7 +509,7 @@ def build_contact():
       <div class="contact__grid">
 {CONTACT_CARD}
         <div class="map-wrap" data-reveal>
-          <iframe class="map-frame" title="Google Maps search for Market Indaipur, Ramnagar, Ambedkar Nagar" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Market%20Indaipur%2C%20Ramnagar%2C%20Ambedkar%20Nagar%2C%20Uttar%20Pradesh&amp;t=&amp;z=12&amp;ie=UTF8&amp;iwloc=&amp;output=embed"></iframe>
+          <iframe class="map-frame" data-maps-embed title="Google Maps search for Market Indaipur, Ramnagar, Ambedkar Nagar" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Market%20Indaipur%2C%20Ramnagar%2C%20Ambedkar%20Nagar%2C%20Uttar%20Pradesh&amp;t=&amp;z=12&amp;ie=UTF8&amp;iwloc=&amp;output=embed"></iframe>
           <p class="map-note"><span data-t="hi">नोट: यह क्षेत्र के लिए मैप खोज है, सटीक क्लिनिक पिन नहीं। सही रास्ते के लिए फोन पर लोकेशन की पुष्टि करें।</span><span data-t="en">Note: this is a map search for the area, not an exact clinic pin. Please confirm directions by phone before travelling.</span></p>
         </div>
       </div>

@@ -1,9 +1,9 @@
 # Configuration & Content Guide — Rohit Clinic Digital
 
-Everything that a clinic administrator may need to change lives in
+Everything a clinic administrator may need to change lives in
 **`assets/js/site.config.js`**. Edit that file, commit, and every page picks the
-change up automatically (the phone, WhatsApp and Maps links are generated from
-it at runtime).
+change up automatically (phone, WhatsApp, e-mail and Maps links are generated
+from it at runtime).
 
 ---
 
@@ -19,23 +19,28 @@ it at runtime).
 | Address | Market Indaipur, Ramnagar, Ambedkar Nagar, Uttar Pradesh, India | Contact card, footer, structured data |
 | Hours | 9:00 AM – 8:00 PM, every day | Top bar, contact card, structured data |
 
+These are the only contact details published by the site. No other number,
+address, e-mail address or map pin has been invented.
+
 ---
 
-## 2. Placeholders that still need a real value
+## 2. Pending items — clearly marked placeholders
 
-These are **not** invented — they are deliberately left empty or clearly marked so
-no incorrect contact detail is ever published.
+Three pieces of information have **not** been supplied, so they are left empty
+in `assets/js/site.config.js` and documented here. Each one is a single line to
+fill in; the site behaves correctly (and honestly) while it is empty.
 
-### 2.1 Booking backend endpoint (optional)
+### 2.1 Booking backend endpoint — `bookingEndpoint: ""`
 
-```js
-// assets/js/site.config.js
-bookingEndpoint: "",          // ← empty: the form uses the WhatsApp hand-off
-bookingToken: "",             // ← optional bearer token for a hosted service
-```
+**Status: waiting for the clinic's own endpoint.**
 
-When `bookingEndpoint` is set, the appointment form POSTs JSON instead of
-opening WhatsApp:
+While it is empty the appointment form prepares a WhatsApp message that the
+patient reviews and sends, and it never claims a booking is confirmed — the
+status panel says *request prepared*, not *confirmed*. Nothing is transmitted
+by the website.
+
+When a URL is configured the form POSTs JSON instead, so patient details never
+travel inside a URL:
 
 ```json
 {
@@ -50,29 +55,46 @@ opening WhatsApp:
 }
 ```
 
-The endpoint must answer `2xx` for the request to be reported as *received*.
-Anything else shows a neutral error and offers the WhatsApp/call fallback.
+The endpoint must answer `2xx` for the request to be reported as *received*;
+anything else shows a neutral error and offers the WhatsApp/call fallback.
 
-> **Content-Security-Policy note.** Every page currently ships
-> `connect-src 'self'`. If you point `bookingEndpoint` at a different origin,
-> add that origin to the `connect-src` directive in the `<meta http-equiv="Content-Security-Policy">`
-> tag of `index.html` and in `tools/build-pages.py` (then run
-> `python tools/build-pages.py`).
+**To complete it**
 
-### 2.2 E-mail address (optional)
+1. Point `bookingEndpoint` at the clinic's endpoint.
+2. Add that origin to the `connect-src` directive of the
+   `Content-Security-Policy` meta tag in `index.html` **and** in
+   `tools/_pagekit.py`, then run `python tools/build-pages.py`.
+3. If the endpoint needs a token, inject `bookingToken` at deploy time — never
+   commit it (`.env` is already ignored).
+4. Update `features.booking` to `"endpoint"`.
 
-The clinic has no published e-mail address on the live site, so none was
-invented. To add one, put it in `site.config.js` and render it with
-`<a data-mail-link href="#">` (add the `data-mail-link` handler in
-`assets/js/app.js` alongside `data-phone-link` / `data-wa-link`).
+### 2.2 Clinic e-mail address — `contact.email: ""`
 
-### 2.3 Exact clinic map pin
+**Status: no e-mail address has been published by the clinic.**
 
-The map on the site is a **Google Maps search** for *Market Indaipur, Ramnagar,
-Ambedkar Nagar* — it is clearly labelled as an area search, not an exact pin.
-Once the clinic shares its exact Google Maps pin URL, replace
-`maps.embedQuery` in `site.config.js` and update the `<iframe src="…">` on the
-homepage, `contact/index.html` and `indaipur/index.html`.
+While it is empty the site shows **no e-mail link at all**: every element
+marked `data-mail-link` is removed from the page, so there is no dead
+`mailto:` link and no invented address.
+
+**To complete it:** set `contact.email` and set `features.email` to `true`.
+The contact card and the footer will then link to it automatically.
+
+### 2.3 Exact Google Maps pin — `maps.pinUrl: ""` / `maps.embedPinUrl: ""`
+
+**Status: the clinic has not supplied a verified pin.**
+
+While they are empty the site links to an **area search** for
+*Market Indaipur, Ramnagar, Ambedkar Nagar* and the page says so plainly:
+"यह क्षेत्र के लिए मैप खोज है, सटीक क्लिनिक पिन नहीं" / *"this is a map search
+for the area, not an exact clinic pin"*.
+
+**To complete it**
+
+1. Set `maps.pinUrl` to the clinic's Google Maps place URL (the "Share →
+   Copy link" URL) and `maps.embedPinUrl` to its "Embed a map" URL.
+2. Set `features.mapPin` to `true`.
+3. If the embed URL uses a different host, add it to `frame-src` in the CSP
+   (same two files as above).
 
 ---
 
@@ -83,11 +105,10 @@ homepage, `contact/index.html` and `indaipur/index.html`.
 Every visible string exists in **both** languages inside the HTML:
 
 ```html
-<span data-t="hi">हिंदी वाला टेक्स्ट</span><span data-t="en">English text</span>
+<span data-t="hi">हिन्दी वाला टेक्स्ट</span><span data-t="en">English text</span>
 ```
 
-The language switch simply hides one of the two spans with CSS
-(`html[data-lang="hi"] [data-t="en"] { display: none }`). Because both versions
+The language switch hides one of the two spans with CSS. Because both versions
 stay in the HTML, search engines can index the English wording as well — which
 is what makes the page rank for English queries such as
 *“general physician in Indaipur”*.
@@ -119,7 +140,7 @@ them. The `services` page has its own FAQ generated from `faq` in
 
 ### 3.4 Images
 
-Drop new imagery in `assets/img/` and generate AVIF + WebP + JPG variants, e.g.
+Drop new imagery in `assets/img/` and generate AVIF + WebP + JPG variants:
 
 ```bash
 python3 - <<'PY'
@@ -136,25 +157,47 @@ PY
 Always set `width`/`height` on the `<img>` (or use `aspect-ratio` in CSS) so the
 layout does not shift while the image loads.
 
+### 3.5 The 3D hero scene
+
+The scene is defined once in `assets/js/scene-core.js` (the model, the camera
+and the animation policy) and rendered by two interchangeable backends:
+
+| File | Role |
+| --- | --- |
+| `assets/js/scene-core.js` | shared model, camera, lighting, animation policy |
+| `assets/js/scene3d.js` | WebGL backend — one draw call for the whole helix |
+| `assets/js/scene2d.js` | Canvas 2D backend — universal fallback |
+
+`assets/js/app.js` picks the WebGL backend when a probe confirms that the
+implementation really renders, and falls back to the Canvas 2D backend
+otherwise (so a device with a broken or blocklisted WebGL still shows the 3D
+layer). To restyle the scene, change the palette and the geometry constants in
+`scene-core.js` — both backends follow.
+
 ---
 
 ## 4. Pre-publish checklist
 
 ```bash
 python tools/check-site.py      # must print RESULT: PASS
+python tools/build-pages.py --check   # committed pages match the generator
 ```
+
+`check-site.py` also fails if placeholder or example content ("example.com",
+"TODO", "lorem ipsum") reaches a public page, or if a `mailto:` link is
+published while no e-mail is configured.
 
 Then:
 
 1. Confirm the phone/WhatsApp number in `site.config.js` is correct.
 2. Confirm the address and opening hours are unchanged.
-3. Confirm no placeholder text ("TODO", "lorem", "example.com") remains in the
-   pages: `grep -rn "example.com\|TODO\|Lorem" --include="*.html" .`
+3. Confirm no placeholder text remains in the pages:
+   `grep -rn "example.com\|TODO\|Lorem" --include="*.html" .`
 4. Commit and push to `main` — GitHub Pages rebuilds automatically.
 5. Verify the live deployment:
    * <https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/>
-   * `https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/robots.txt`
-   * `https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/sitemap.xml`
+   * `.../robots.txt`
+   * `.../sitemap.xml`
 6. Re-run the existing diagnostic agents:
    ```bash
    python master-aco-agent/main.py
@@ -168,9 +211,8 @@ Then:
 * No secrets are stored in this repository. `bookingToken` (if ever used) must
   be injected at deploy time, never committed.
 * `.gitignore` already excludes `.env`, `.env.*` (except `.env.example`),
-  `__pycache__` and virtual environments.
+  `__pycache__`, virtual environments and `node_modules`.
 * The site sends no patient data anywhere unless the patient explicitly presses
   *Send* in WhatsApp, or a booking endpoint is configured.
 * A strict CSP meta tag is applied to every page (`default-src 'self'`,
-  `object-src 'none'`, `script-src 'self'`, `frame-src` limited to
-  `https://maps.google.com`).
+  `object-src 'none'`, `script-src 'self'`, `frame-src` limited to Google Maps).

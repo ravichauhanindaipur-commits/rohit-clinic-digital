@@ -592,7 +592,13 @@ h4 { font-size: 1.02rem; }
   margin-bottom: 0.5rem;
 }
 .trust-card__icon svg { width: 18px; height: 18px; }
-.trust-card strong { display: block; font-family: var(--font-display); font-size: 0.95rem; color: var(--ink-900); }
+.trust-card strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: var(--ink-900);
+  white-space: nowrap;
+}
 .trust-card span { font-size: 0.82rem; color: var(--muted); }
 
 /* --- hero 3D visual ----------------------------------------------------- */
@@ -620,12 +626,11 @@ h4 { font-size: 1.02rem; }
 /* CSS fallback orb (visible before / instead of WebGL) */
 .hero__orb {
   position: absolute;
-  inset: 2%;
+  inset: 0;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 50%, rgba(16, 161, 150, 0.26) 0%, rgba(16, 161, 150, 0.12) 42%, rgba(16, 161, 150, 0) 68%),
-    conic-gradient(from 210deg, rgba(10, 133, 124, 0.34), rgba(53, 191, 178, 0.26), rgba(126, 217, 207, 0.2), rgba(233, 188, 99, 0.2), rgba(10, 133, 124, 0.34));
-  opacity: 0.85;
+    radial-gradient(circle at 50% 46%, rgba(53, 191, 178, 0.22) 0%, rgba(16, 161, 150, 0.09) 34%, rgba(16, 161, 150, 0) 60%),
+    conic-gradient(from 210deg, rgba(10, 133, 124, 0.1), rgba(126, 217, 207, 0.14), rgba(233, 188, 99, 0.1), rgba(10, 133, 124, 0.1));
   will-change: transform;
   animation: orb-spin 40s linear infinite;
 }
@@ -640,7 +645,7 @@ h4 { font-size: 1.02rem; }
 .hero__photo {
   position: relative;
   z-index: 2;
-  width: min(74%, 400px);
+  width: min(62%, 400px);
   aspect-ratio: 3 / 4;
   object-fit: cover;
   object-position: 50% 34%;
@@ -1344,7 +1349,7 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
   .hero { padding-block: 2rem 3rem; }
   .hero__visual { min-height: 320px; }
   .hero__stage { max-width: 330px; }
-  .hero__photo { width: 68%; border-width: 6px; border-radius: 24px; }
+  .hero__photo { width: 60%; border-width: 6px; border-radius: 24px; }
   /* stack the contact card under the photo instead of overlapping the face */
   .hero__stage { aspect-ratio: auto; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
   .hero__glass { position: static; width: 100%; max-width: 100%; padding: 0.6rem 0.8rem; border-radius: var(--r-md); animation: none; }

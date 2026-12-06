@@ -76,30 +76,14 @@ async function newBrowser() {
       if (m.hasCanvas) {
         if (!m.webglAvailable) {
           skip(`${vp.name}/${p}: WebGL unavailable in this headless build`);
-        } else if (vp.width <= 680) {
-          /* constrained devices must not build the WebGL context up front */
-          log(m.sceneSized === false, `${vp.name}/${p}: 3D deferred until interaction`);
+        } else {
+          log(m.sceneSized === true, `${vp.name}/${p}: 3D engine sized and rendered the canvas`);
+          /* interacting with the hero must never raise an error */
           await page.evaluate(() => {
             const stage = document.querySelector("[data-hero-stage]") || document.querySelector("[data-scene]");
             stage.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
           });
-          await new Promise((r) => setTimeout(r, 1800));
-          const after = await page.evaluate(() => {
-            const c = document.querySelector("[data-scene]");
-            return { sized: (c.width !== 300 || c.height !== 150), w: c.width, h: c.height, live: c.classList.contains("is-live") };
-          });
-          if (after.sized === true) {
-            log(true, `${vp.name}/${p}: 3D built on first interaction`);
-          } else {
-            const ctxOk = await page.evaluate(() => {
-              const c = document.querySelector("[data-scene]");
-              try { return !!c.getContext("webgl"); } catch (e) { return false; }
-            });
-            if (ctxOk) log(false, `${vp.name}/${p}: 3D built on first interaction`);
-            else skip(`${vp.name}/${p}: WebGL context unavailable in this headless build`);
-          }
-        } else {
-          log(m.sceneSized === true, `${vp.name}/${p}: 3D engine sized and rendered the canvas`);
+          await new Promise((r) => setTimeout(r, 600));
         }
         log(m.orb === true, `${vp.name}/${p}: CSS 3D fallback orb present`);
       }

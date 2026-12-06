@@ -1,23 +1,25 @@
-/* Analytic verification of the 3D scene's projection pipeline.
- * Reproduces the matrix maths from assets/js/scene3d.js and checks that the
- * helix lands inside the viewport on every aspect ratio. */
+/*!
+ * Analytic verification of the shared 3D scene geometry.
+ *
+ * Recomputes the camera pipeline from assets/js/scene-core.js and checks
+ * that the helix:
+ *   - fits inside the viewport at every aspect ratio
+ *   - extends beyond the portrait card so the 3D layer stays visible
+ *   - keeps a positive distance to the camera (a negative depth would blow
+ *     the sprite radius up and cover the whole canvas)
+ */
 const fs = require("fs");
+const vm = require("vm");
 const path = require("path");
 
-const src = fs.readFileSync(
-  path.join(__dirname, "..", "..", "assets", "js", "scene3d.js"),
-  "utf8"
-);
+const ROOT = path.join(__dirname, "..", "..");
+const src = fs.readFileSync(path.join(ROOT, "assets/js/scene-core.js"), "utf8");
 
-// pull the whole math block out of the closure and run it in one shared scope
-const vm = require("vm");
-const start = src.indexOf("function mat4()");
-const endMarker = "function mat3FromMat4";
-const endIdx = src.indexOf("function hexToRgb");
-const mathBlock = src.slice(start, endIdx);
-const ctx = vm.createContext({ Math, console });
-vm.runInContext(mathBlock, ctx);
-const { mat4, multiply, perspective, lookAt, compose } = ctx;
+const sandbox = { Math, console, window: null };
+sandbox.window = sandbox;
+const ctx = vm.createContext(sandbox);
+vm.runInContext(src, ctx, { filename: "scene-core.js" });
+const core = ctx.RHCCore;
 
 let failures = 0;
 function check(name, cond, extra) {
@@ -25,70 +27,62 @@ function check(name, cond, extra) {
   if (!cond) failures++;
 }
 
-// read the scene constants straight out of the source
-const constOf = (re) => {
-  const m = src.match(re);
-  return m ? parseFloat(m[1]) : null;
-};
-const RADIUS = constOf(/const RADIUS_C = ([\d.]+);/);
-const HEIGHT = constOf(/const HEIGHT_C = ([\d.]+);/);
-const EYE_Z = 5.0;
-const FOV = 42;
+const model = core.createModel({ lowPower: false });
+const lowModel = core.createModel({ lowPower: true });
 
-console.log("scene constants: RADIUS=" + RADIUS + " HEIGHT=" + HEIGHT + " eyeZ=" + EYE_Z);
-
-function project(p, aspect, tilt, spin, floatY) {
-  const proj = mat4(), view = mat4(), model = mat4(), mvp = mat4();
-  const fov = (FOV * Math.PI) / 180;
-  const halfV = Math.tan(fov / 2);
-  const need = Math.max(HEIGHT / 2 + 0.35, (RADIUS + 0.3) / aspect);
-  const eyeZ = Math.max(5.0, need / halfV);
-  perspective(proj, fov, aspect, 0.1, 100);
-  lookAt(view, [0, 0.1, eyeZ], [0, 0, 0], [0, 1, 0]);
-  compose(model, [0, floatY, 0], tilt, spin, 1);
-  multiply(mvp, proj, view);
-  multiply(mvp, mvp, model);
-  const x = mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12];
-  const y = mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13];
-  const z = mvp[2] * p[0] + mvp[6] * p[1] + mvp[10] * p[2] + mvp[14];
-  const w = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
-  return [x / w, y / w, z / w];
-}
+check("model has two strands", model.nodes.length % 2 === 0, "nodes=" + model.nodes.length);
+check("desktop helix is dense enough to read as a ribbon", model.nodes.length >= 120, "nodes=" + model.nodes.length);
+check("low-power helix is lighter", lowModel.nodes.length < model.nodes.length, lowModel.nodes.length + " < " + model.nodes.length);
+check("rungs exist", model.rungs.length > 3, "rungs=" + model.rungs.length);
+check("particles exist", model.particles.length > 10, "particles=" + model.particles.length);
 
 for (const aspect of [1.0, 0.6, 0.75, 1.33, 1.9]) {
-  const tilt = -0.16, spin = 0.4, floatY = 0.05;
-  const samples = [];
-  const NODES = 38;
-  for (let i = 0; i < NODES; i++) {
-    const t = i / (NODES - 1);
-    const a = t * (NODES - 1) * 0.46;
-    samples.push([Math.cos(a) * RADIUS, -HEIGHT / 2 + t * HEIGHT, Math.sin(a) * RADIUS]);
+  const W = 600;
+  const H = Math.round(600 / aspect);
+  const camera = core.createCamera({ model });
+  camera.resize(W, H);
+  camera.setTransform(-0.16, 0.4, 0.05);
+  let maxAbsX = 0, maxAbsY = 0, minDepth = Infinity, maxDepth = -Infinity, minRadius = Infinity, maxRadius = 0;
+  for (const node of model.nodes) {
+    const p = camera.project(node.x, node.y, node.z);
+    maxAbsX = Math.max(maxAbsX, Math.abs(p.x - W / 2));
+    maxAbsY = Math.max(maxAbsY, Math.abs(p.y - H / 2));
+    minDepth = Math.min(minDepth, p.depth);
+    maxDepth = Math.max(maxDepth, p.depth);
+    const r = camera.radiusFor(node.size, p.depth);
+    minRadius = Math.min(minRadius, r);
+    maxRadius = Math.max(maxRadius, r);
+    if (!Number.isFinite(r) || r <= 0) {
+      check("aspect " + aspect + ": bead radius is finite and positive", false, "r=" + r);
+      break;
+    }
   }
-  let maxAbsX = 0, maxAbsY = 0, minZ = 1, maxZ = -1;
-  for (const p of samples) {
-    const n = project(p, aspect, tilt, spin, floatY);
-    maxAbsX = Math.max(maxAbsX, Math.abs(n[0]));
-    maxAbsY = Math.max(maxAbsY, Math.abs(n[1]));
-    minZ = Math.min(minZ, n[2]);
-    maxZ = Math.max(maxZ, n[2]);
-  }
-  console.log("\naspect " + aspect + ": max|nx|=" + maxAbsX.toFixed(3) +
-              " max|ny|=" + maxAbsY.toFixed(3) + " z=[" + minZ.toFixed(3) + "," + maxZ.toFixed(3) + "]");
-  check("aspect " + aspect + ": helix fits vertically", maxAbsY < 0.98, "max|ny|=" + maxAbsY.toFixed(3));
-  check("aspect " + aspect + ": helix fits horizontally", maxAbsX < 0.98, "max|nx|=" + maxAbsX.toFixed(3));
-  check("aspect " + aspect + ": inside depth range", minZ > -1 && maxZ < 1);
+  console.log("\naspect " + aspect + " (" + W + "x" + H + "): helix half-extent x=" + maxAbsX.toFixed(0) +
+    "px y=" + maxAbsY.toFixed(0) + "px, depth=[" + minDepth.toFixed(2) + "," + maxDepth.toFixed(2) + "]" +
+    ", radius " + minRadius.toFixed(1) + "-" + maxRadius.toFixed(1) + "px");
+  check("aspect " + aspect + ": helix fits vertically", maxAbsY < H / 2, maxAbsY.toFixed(0) + " vs " + (H / 2));
+  check("aspect " + aspect + ": helix fits horizontally", maxAbsX < W / 2, maxAbsX.toFixed(0) + " vs " + (W / 2));
+  check("aspect " + aspect + ": all beads are in front of the camera", minDepth > 0.5, "minDepth=" + minDepth.toFixed(2));
+  check("aspect " + aspect + ": bead radius stays sane", minRadius > 1 && maxRadius < 60,
+    minRadius.toFixed(1) + "-" + maxRadius.toFixed(1) + "px");
 }
 
-// the photo card occupies the middle 74% -> the helix must extend past it
-const halfWidthFraction = (() => {
-  const aspect = 1.0;
-  const p = [RADIUS, 0, 0];
-  const n = project(p, aspect, -0.16, 0.4, 0);
-  return Math.abs(n[0]);
-})();
-console.log("\nhelix edge sits at " + (halfWidthFraction * 100).toFixed(0) +
-            "% of the half-width (photo card edge = 37%)");
-check("helix extends beyond the photo card", halfWidthFraction > 0.45);
+/* The helix must reach past the portrait card, otherwise the 3D layer is
+   completely hidden behind the photo. */
+const W = 520, H = 582;
+const camera = core.createCamera({ model });
+camera.resize(W, H);
+camera.setTransform(-0.16, 0.4, 0.05);
+let edge = 0;
+for (const node of model.nodes) {
+  const p = camera.project(node.x, node.y, node.z);
+  edge = Math.max(edge, Math.abs(p.x - W / 2));
+}
+/* the canvas is 112% of the stage and the portrait card is 62% of the stage */
+const photoEdge = (0.62 / 1.12) * (W / 2);
+console.log("\nhelix reaches " + edge.toFixed(0) + "px from the centre (portrait card edge at " +
+  photoEdge.toFixed(0) + "px)");
+check("helix extends beyond the portrait card", edge > photoEdge + 5);
 
 console.log(failures === 0 ? "\nALL PROJECTION TESTS PASSED" : "\n" + failures + " PROJECTION TEST FAILURE(S)");
 process.exit(failures === 0 ? 0 : 1);

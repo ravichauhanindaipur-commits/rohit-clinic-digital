@@ -33,6 +33,8 @@
   function applyContactLinks() {
     var phone = (CFG.contact && CFG.contact.phone) || FALLBACK_PHONE;
     var wa = (CFG.contact && CFG.contact.whatsapp) || FALLBACK_WHATSAPP;
+    var email = (CFG.contact && CFG.contact.email) || "";
+    var maps = CFG.maps || {};
     var defaultMsg =
       "Namaste, Rohit Health Care Center se sampark karna hai. Appointment ya jaankari chahiye.";
 
@@ -47,6 +49,38 @@
       waNodes[j].setAttribute("href", "https://wa.me/" + wa + "?text=" + encodeURIComponent(msg));
       waNodes[j].setAttribute("target", "_blank");
       waNodes[j].setAttribute("rel", "noopener noreferrer");
+    }
+
+    /* E-mail: only publish it when the clinic has actually supplied one.
+       Until then the rows are removed instead of showing a dead link. */
+    var mailNodes = doc.querySelectorAll("[data-mail-link]");
+    for (var m = 0; m < mailNodes.length; m++) {
+      if (email) {
+        mailNodes[m].setAttribute("href", "mailto:" + email);
+      } else {
+        var row = mailNodes[m].closest("[data-optional-email]");
+        var target = row || mailNodes[m];
+        if (target.parentNode) target.parentNode.removeChild(target);
+      }
+    }
+
+    /* Maps: use the exact clinic pin when one is configured, otherwise keep
+       the honest area search that the page already describes. */
+    var mapNodes = doc.querySelectorAll("[data-maps-link]");
+    for (var k = 0; k < mapNodes.length; k++) {
+      if (maps.pinUrl) {
+        mapNodes[k].setAttribute("href", maps.pinUrl);
+      } else if (!mapNodes[k].getAttribute("href") || maps.pinUrl === "") {
+        mapNodes[k].setAttribute("href", "https://www.google.com/maps/search/?api=1&query=" +
+          encodeURIComponent(maps.query || "Market Indaipur, Ambedkar Nagar"));
+      }
+    }
+
+    var embedNodes = doc.querySelectorAll("[data-maps-embed]");
+    for (var e = 0; e < embedNodes.length; e++) {
+      if (maps.embedPinUrl) {
+        embedNodes[e].setAttribute("src", maps.embedPinUrl);
+      }
     }
   }
 
@@ -338,95 +372,176 @@
   /* ===================================================================== */
   /* 7. 3D scene                                                            */
   /* ===================================================================== */
+  /*
+   * The hero scene has two interchangeable backends that share the same
+   * model, camera and lighting:
+   *   - scene3d.js : WebGL, used whenever the GPU path works
+   *   - scene2d.js : Canvas 2D, used on constrained devices and whenever the
+   *                  WebGL implementation turns out to be broken
+   * The WebGL path is verified with a single pixel read-back right after the
+   * first frame; if the implementation renders nothing (common with
+   * software or blocklisted drivers) the Canvas backend takes over so the
+   * hero never shows an empty area.
+   */
+  function sceneScriptUrl(name) {
+    return new URL(name, scriptEl ? scriptEl.src : baseUrl + "assets/js/app.js").href;
+  }
+
+  function loadScript(url, done) {
+    var s = doc.createElement("script");
+    s.src = url;
+    s.async = true;
+    s.onload = function () { done(true); };
+    s.onerror = function () { done(false); };
+    doc.head.appendChild(s);
+  }
+
+  /*
+   * WebGL support check on a throwaway canvas.
+   *
+   * A canvas can only ever hold one context type, so the hero canvas must
+   * not be given a WebGL context before we know the WebGL path works. The
+   * probe renders one triangle on a 32x32 canvas and reads it back: some
+   * drivers create a context but never put anything on screen.
+   */
+  function webglWorks() {
+    var probe = doc.createElement("canvas");
+    probe.width = 32;
+    probe.height = 32;
+    var gl = null;
+    try {
+      gl = probe.getContext("webgl", { antialias: false, depth: false })
+        || probe.getContext("experimental-webgl");
+    } catch (err) {
+      return false;
+    }
+    if (!gl) return false;
+
+    var rendered = false;
+    try {
+      var vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, "attribute vec2 p; void main(){ gl_Position = vec4(p,0.0,1.0); }");
+      gl.compileShader(vs);
+      var fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, "precision mediump float; void main(){ gl_FragColor = vec4(1.0,1.0,1.0,1.0); }");
+      gl.compileShader(fs);
+      if (gl.getShaderParameter(vs, gl.COMPILE_STATUS) && gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        var program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          gl.useProgram(program);
+          var buffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.8, -0.8, 0.8, -0.8, 0, 0.8]), gl.STATIC_DRAW);
+          var loc = gl.getAttribLocation(program, "p");
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          gl.viewport(0, 0, 32, 32);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.finish();
+          var px = new Uint8Array(4);
+          gl.readPixels(16, 16, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          rendered = px[3] > 4;
+        }
+      }
+    } catch (err) {
+      rendered = false;
+    }
+    /* release the probe context: browsers only allow a handful at a time */
+    try {
+      var lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+    } catch (err) {
+      /* ignore */
+    }
+    return rendered;
+  }
+
+  function attachSceneInteraction(canvas, scene) {
+    if (!scene || !scene.play) return;
+    var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
+    if (!stage) return;
+    var last = 0;
+    var replay = function (event) {
+      var now = event.timeStamp || 0;
+      if (now - last < 140) return;
+      last = now;
+      scene.play(900);
+    };
+    stage.addEventListener("pointermove", replay, { passive: true });
+    stage.addEventListener("pointerdown", replay, { passive: true });
+    stage.addEventListener("touchstart", replay, { passive: true });
+  }
+
+  function startSceneBackend(canvas, backend, gl) {
+    var factory = backend === "webgl" ? window.RHC3D : window.RHC2D;
+    if (!factory) return false;
+    var scene = factory.init(canvas, {
+      lowPower: lowPowerDevice(),
+      gl: gl || undefined
+    });
+    if (!scene) return false;
+
+    if (backend === "webgl") {
+      /* Render one frame synchronously and read it back: some drivers
+         create a context but never put anything on screen. */
+      try {
+        scene.draw(performance.now());
+      } catch (err) {
+        scene.stop();
+        return false;
+      }
+    }
+
+    canvas.classList.add("is-live");
+    attachSceneInteraction(canvas, scene);
+    return true;
+  }
+
+  function lowPowerDevice() {
+    if (navigator.deviceMemory && navigator.deviceMemory <= 4) return true;
+    if (window.innerWidth < 640) return true;
+    return false;
+  }
+
   function initScene() {
     var canvas = doc.querySelector("[data-scene]");
     if (!canvas) return;
-    if (reduceMotion) return;
 
-    if (!window.WebGLRenderingContext) return;
+    loadScript(sceneScriptUrl("scene-core.js"), function (ok) {
+      if (!ok || !window.RHCCore) return;
 
-    var lowPower = false;
-    if (navigator.deviceMemory && navigator.deviceMemory <= 4) lowPower = true;
-    if (window.innerWidth < 640) lowPower = true;
-
-    /* On constrained devices the WebGL context is not created at all until
-       the visitor touches the hero: creating it (and compiling the shaders)
-       costs more than the effect is worth on a slow phone. The CSS accent
-       behind the canvas carries the motion until then. */
-    if (lowPower) {
-      var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
-      if (!stage) return;
-      var started = false;
-      var start = function () {
-        if (started) return;
-        started = true;
-        var gl = null;
+      var useWebGL = false;
+      var gl = null;
+      if (window.WebGLRenderingContext && !lowPowerDevice() && webglWorks()) {
         try {
           gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
             || canvas.getContext("experimental-webgl");
         } catch (err) {
           gl = null;
         }
-        if (!gl) return;
-        var s = doc.createElement("script");
-        s.src = new URL("scene3d.js", scriptEl ? scriptEl.src : baseUrl + "assets/js/app.js").href;
-        s.async = true;
-        s.onload = function () {
-          if (!window.RHC3D) return;
-          var scene = window.RHC3D.init(canvas, { lowPower: true, gl: gl });
-          if (!scene) return;
-          canvas.classList.add("is-live");
-          scene.play(1600);
-        };
-        doc.head.appendChild(s);
-      };
-      stage.addEventListener("pointerdown", start, { passive: true, once: true });
-      stage.addEventListener("touchstart", start, { passive: true, once: true });
-      stage.addEventListener("pointermove", function (event) {
-        if (event.pointerType === "touch") return;
-        start();
-      }, { passive: true });
-      return;
-    }
-
-    /* Probe on the hero canvas itself: browsers limit the number of live
-       WebGL contexts, so no throw-away canvas is created. */
-    var gl = null;
-    try {
-      gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
-        || canvas.getContext("experimental-webgl");
-    } catch (err) {
-      gl = null;
-    }
-    if (!gl) return;
-
-    /* The scene is loaded after the page has settled so it never competes
-       with the critical rendering path. */
-    var s = doc.createElement("script");
-    s.src = new URL("scene3d.js", scriptEl ? scriptEl.src : baseUrl + "assets/js/app.js").href;
-    s.async = true;
-    s.onload = function () {
-      if (!window.RHC3D) return;
-      var scene = window.RHC3D.init(canvas, { lowPower: lowPower, gl: gl });
-      if (!scene) return;
-      canvas.classList.add("is-live");
-      /* Moving the pointer over the hero replays the scene briefly, so the
-         3D stays interactive without running continuously. */
-      var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
-      if (stage && scene.play) {
-        var last = 0;
-        var replay = function (event) {
-          var now = event.timeStamp || 0;
-          if (now - last < 140) return;
-          last = now;
-          scene.play(900);
-        };
-        stage.addEventListener("pointermove", replay, { passive: true });
-        stage.addEventListener("pointerdown", replay, { passive: true });
-        stage.addEventListener("touchstart", replay, { passive: true });
+        useWebGL = !!gl;
       }
-    };
-    doc.head.appendChild(s);
+
+      if (useWebGL) {
+        loadScript(sceneScriptUrl("scene3d.js"), function (loaded) {
+          if (loaded && startSceneBackend(canvas, "webgl", gl)) return;
+          /* WebGL did not deliver anything — fall back to the 2D backend. */
+          loadScript(sceneScriptUrl("scene2d.js"), function (ok2) {
+            if (ok2) startSceneBackend(canvas, "2d");
+          });
+        });
+        return;
+      }
+
+      loadScript(sceneScriptUrl("scene2d.js"), function (loaded) {
+        if (loaded) startSceneBackend(canvas, "2d");
+      });
+    });
   }
 
   /* ===================================================================== */

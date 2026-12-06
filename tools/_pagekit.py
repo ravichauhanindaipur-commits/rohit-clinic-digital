@@ -179,7 +179,7 @@ def footer(prefix, home):
         <div class="footer__legal">
           <a href="{home}#faq">{bi("स्वास्थ्य सूचना", "Health notice")}</a>
           <a href="{home}#contact">{bi("नक्शा", "Map")}</a>
-          <a href="https://www.google.com/maps/search/?api=1&amp;query=Rohit%20Health%20Care%20Center%20Market%20Indaipur%20Ramnagar%20Ambedkar%20Nagar%20Uttar%20Pradesh" target="_blank" rel="noopener noreferrer">{bi("दिशा-निर्देश", "Directions")}</a>
+          <a data-maps-link href="https://www.google.com/maps/search/?api=1&amp;query=Rohit%20Health%20Care%20Center%20Market%20Indaipur%20Ramnagar%20Ambedkar%20Nagar%20Uttar%20Pradesh" target="_blank" rel="noopener noreferrer">{bi("दिशा-निर्देश", "Directions")}</a>
         </div>
       </div>
     </div>

@@ -269,6 +269,17 @@ def check_page(rel: str) -> None:
         if use not in a.symbols:
             err(rel, f"<use> references undefined symbol #{use}")
 
+    # no placeholder or example content may reach the public pages
+    leaks = []
+    for marker in ("example.com", "example.org", "your-backend", "Lorem ipsum",
+                   "lorem ipsum", "FIXME", "TODO:", "PLACEHOLDER_VALUE"):
+        if marker in html:
+            leaks.append(marker)
+    if leaks:
+        err(rel, "placeholder or example content found in the public page: " + ", ".join(leaks))
+    if "mailto:" in html:
+        err(rel, "a mailto: link is published although no clinic e-mail is configured")
+
     # stylesheets / scripts
     for m in re.finditer(r'(?:href|src)="([^"]+\.(?:css|js))"', html):
         rel_path = m.group(1)

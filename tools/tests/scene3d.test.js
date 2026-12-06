@@ -1,11 +1,25 @@
-/* Mock-WebGL harness: exercises assets/js/scene3d.js end to end and fails
- * loudly on any runtime error, missing GL call or non-finite matrix value. */
+/*!
+ * Loads assets/js/scene-core.js and assets/js/scene3d.js in a sandbox with a
+ * mock WebGL context and asserts that the WebGL backend behaves:
+ *  - the program and shaders compile and link
+ *  - the whole helix is drawn in a single draw call
+ *  - the matrices contain no non-finite numbers
+ *  - the low-power tier works
+ *  - a missing WebGL implementation returns null instead of throwing
+ */
 const fs = require("fs");
 const vm = require("vm");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
-const src = fs.readFileSync(path.join(ROOT, "assets/js/scene3d.js"), "utf8");
+const coreSrc = fs.readFileSync(path.join(ROOT, "assets/js/scene-core.js"), "utf8");
+const glSrc = fs.readFileSync(path.join(ROOT, "assets/js/scene3d.js"), "utf8");
+
+let failures = 0;
+function check(name, cond, extra) {
+  console.log((cond ? "  PASS  " : "  FAIL  ") + name + (extra ? " :: " + extra : ""));
+  if (!cond) failures++;
+}
 
 const calls = { count: 0, draws: 0, uniformMatrices: 0, nonFinite: 0 };
 const CONSTS = [
@@ -35,9 +49,7 @@ function makeGL() {
     bindBuffer() {},
     bufferData(target, data) {
       if (data && data.length) {
-        for (let i = 0; i < data.length; i++) {
-          if (!Number.isFinite(data[i])) { calls.nonFinite++; }
-        }
+        for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i])) calls.nonFinite++;
       }
     },
     enableVertexAttribArray() {},
@@ -81,7 +93,6 @@ const canvas = {
 
 const rafQueue = [];
 const sandbox = {
-  window: null,
   console,
   Math,
   Date,
@@ -93,26 +104,17 @@ const sandbox = {
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   devicePixelRatio: 2,
   innerWidth: 1280,
-  document: {
-    createElement: () => ({ getContext: () => gl }),
-    addEventListener() {},
-    hidden: false,
-  },
+  document: { createElement: () => ({ getContext: () => gl }), addEventListener() {}, hidden: false },
   IntersectionObserver: undefined,
   addEventListener() {},
 };
 sandbox.window = sandbox;
-sandbox.window.RHC3D = undefined;
 
 const context = vm.createContext(sandbox);
-vm.runInContext(src, context, { filename: "scene3d.js" });
+vm.runInContext(coreSrc, context, { filename: "scene-core.js" });
+vm.runInContext(glSrc, context, { filename: "scene3d.js" });
 
-let failures = 0;
-function check(name, cond, extra) {
-  if (cond) console.log("  PASS  " + name);
-  else { failures++; console.log("  FAIL  " + name + (extra ? " :: " + extra : "")); }
-}
-
+check("scene-core exports the shared model", typeof sandbox.RHCCore === "object" && typeof sandbox.RHCCore.createModel === "function");
 check("RHC3D global exported", typeof sandbox.RHC3D === "object" && typeof sandbox.RHC3D.init === "function");
 
 let scene = null;
@@ -124,38 +126,36 @@ try {
 }
 
 if (scene) {
-  // run several frames manually
+  check("backend reports webgl", scene.backend === "webgl");
   try {
     for (let i = 0; i < 5; i++) scene.draw(i * 16);
     check("5 frames rendered without throwing", true);
   } catch (e) {
     check("5 frames rendered without throwing", false, e.stack);
   }
-  check("draw calls issued", calls.draws === 15, "draws=" + calls.draws + " (expected 3 per frame x 5 frames)");
+  check("3 draw calls per frame (helix + rungs + particles)", calls.draws === 15, "draws=" + calls.draws);
   check("vertices submitted", calls.count > 1000, "count=" + calls.count);
-  check("uniform matrices sent", calls.uniformMatrices === 10, "mats=" + calls.uniformMatrices + " (expected 2 per frame)");
+  check("uniform matrices sent", calls.uniformMatrices === 10, "mats=" + calls.uniformMatrices);
   check("merged helix in a single draw call", calls.count / calls.draws > 1000, "avg verts per call=" + Math.round(calls.count / calls.draws));
   check("no non-finite numbers in buffers/matrices", calls.nonFinite === 0, "nonFinite=" + calls.nonFinite);
 }
 
-// low power path
 const gl2 = makeGL();
 const canvas2 = Object.assign({}, canvas, { getContext: () => gl2 });
 try {
   const s2 = sandbox.RHC3D.init(canvas2, { lowPower: true });
   s2.draw(0);
-  check("low-power quality tier works", true);
+  check("low-power quality tier works", !!s2);
 } catch (e) {
   check("low-power quality tier works", false, e.stack);
 }
 
-// no WebGL -> graceful null
 try {
   const canvas3 = Object.assign({}, canvas, { getContext: () => null });
   const s3 = sandbox.RHC3D.init(canvas3, {});
-  check("no-WebGL fallback returns null (CSS orb stays)", s3 === null);
+  check("no-WebGL fallback returns null (the 2D backend takes over)", s3 === null);
 } catch (e) {
-  check("no-WebGL fallback returns null (CSS orb stays)", false, e.stack);
+  check("no-WebGL fallback returns null (the 2D backend takes over)", false, e.stack);
 }
 
 console.log(failures === 0 ? "\nALL 3D ENGINE TESTS PASSED" : "\n" + failures + " 3D ENGINE TEST FAILURE(S)");
