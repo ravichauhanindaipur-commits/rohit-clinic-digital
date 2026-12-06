@@ -615,17 +615,14 @@ h4 { font-size: 1.02rem; }
 /* CSS fallback orb (visible before / instead of WebGL) */
 .hero__orb {
   position: absolute;
-  inset: 4%;
+  inset: 2%;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 46%),
-    conic-gradient(from 210deg, #0a857c, #35bfb2, #7ed9cf, #e9bc63, #0a857c);
-  filter: blur(2px);
-  opacity: 0.22;
-  transform: translateZ(0);
-  animation: orb-spin 26s linear infinite;
-  mask-image: radial-gradient(circle, #000 58%, transparent 74%);
-  -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 74%);
+    radial-gradient(circle at 50% 50%, rgba(16, 161, 150, 0.26) 0%, rgba(16, 161, 150, 0.12) 42%, rgba(16, 161, 150, 0) 68%),
+    conic-gradient(from 210deg, rgba(10, 133, 124, 0.34), rgba(53, 191, 178, 0.26), rgba(126, 217, 207, 0.2), rgba(233, 188, 99, 0.2), rgba(10, 133, 124, 0.34));
+  opacity: 0.85;
+  will-change: transform;
+  animation: orb-spin 40s linear infinite;
 }
 @keyframes orb-spin { to { transform: rotate(360deg); } }
 
@@ -653,11 +650,9 @@ h4 { font-size: 1.02rem; }
   z-index: 3;
   border-radius: var(--r-lg);
   padding: 0.85rem 1rem;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.93);
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: var(--sh-lg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   display: flex;
   align-items: center;
   gap: 0.7rem;

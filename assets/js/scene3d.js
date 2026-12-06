@@ -288,7 +288,7 @@
       uOpacity = gl.getUniformLocation(program, "uOpacity");
       uGlow = gl.getUniformLocation(program, "uGlow");
 
-      const sphere = buildSphere(lowPower ? 8 : 14, lowPower ? 12 : 20);
+      const sphere = buildSphere(lowPower ? 6 : 10, lowPower ? 9 : 14);
       sphereCount = sphere.pos.length / 3;
 
       sphereBuf = gl.createBuffer();
@@ -300,7 +300,7 @@
       colorBuf = gl.createBuffer();
 
       /* helix nodes */
-      const NODES = lowPower ? 26 : 38;
+      const NODES = lowPower ? 18 : 26;
       const RADIUS = RADIUS_C;
       const HEIGHT = HEIGHT_C;
       const STEP = 0.46;
@@ -347,7 +347,7 @@
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineCol), gl.STATIC_DRAW);
 
       /* particles */
-      particleCount = lowPower ? 26 : 54;
+      particleCount = lowPower ? 18 : 34;
       const partPos = new Float32Array(particleCount * 3);
       const partCol = new Float32Array(particleCount * 3);
       for (let i = 0; i < particleCount; i++) {
@@ -386,7 +386,7 @@
       const rect = canvas.getBoundingClientRect();
       viewW = Math.max(1, rect.width);
       viewH = Math.max(1, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 1.6);
+      const dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25);
       const cw = Math.round(viewW * dpr);
       const ch = Math.round(viewH * dpr);
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -476,10 +476,17 @@
     let visible = true;
     const start = performance.now();
 
+    /* Cap the frame rate: a 3D accent does not need 60 fps and the cap
+       roughly halves the main-thread cost on mid-range devices. */
+    const frameBudget = lowPower ? 1000 / 24 : 1000 / 30;
+    let lastFrame = 0;
+
     function frame(now) {
       if (!running) return;
-      draw(now);
       raf = requestAnimationFrame(frame);
+      if (now - lastFrame < frameBudget) return;
+      lastFrame = now;
+      draw(now);
     }
     function startLoop() {
       if (running || reduced) return;
