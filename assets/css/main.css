@@ -1253,13 +1253,15 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
 /* ==========================================================================
    18. REVEAL MOTION
    ========================================================================== */
+/* The `translate` property is composited on its own, so the reveal does not
+   force a repaint of the surrounding layout. */
 [data-reveal] {
   opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out);
+  translate: 0 22px;
+  transition: opacity 0.7s var(--ease-out), translate 0.7s var(--ease-out);
   transition-delay: var(--reveal-delay, 0ms);
 }
-[data-reveal].is-revealed { opacity: 1; transform: none; }
+[data-reveal].is-revealed { opacity: 1; translate: none; }
 
 /* Staggering is done in CSS so the runtime never writes inline styles
    (each write used to invalidate the whole document's style). */

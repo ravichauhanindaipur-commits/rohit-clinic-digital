@@ -193,6 +193,10 @@
 
     if (reduced) {
       draw(performance.now());
+    } else if (lowPower) {
+      /* Constrained devices get a short entrance animation and then stop;
+         the scene replays when the visitor touches the hero. */
+      loop.play(1800);
     } else {
       loop.play(2600);
     }
