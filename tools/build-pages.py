@@ -8,6 +8,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import _pagekit  # noqa: E402
 from _pagekit import ROOT, SITE, breadcrumb, crumb_jsonld, dump, page  # noqa: E402
 
 OG = SITE + "/assets/img/og-cover.jpg"
@@ -244,7 +245,7 @@ def build_services():
             },
         ],
     }
-    page(
+    return page(
         path="services/index.html",
         prefix="../",
         title="Medical Services | General Physician in Indaipur — Rohit Health Care Center",
@@ -437,7 +438,7 @@ def build_appointment():
             ]),
         ],
     }
-    page(
+    return page(
         path="appointment/index.html",
         prefix="../",
         title="Book an Appointment | Rohit Health Care Center, Market Indaipur",
@@ -593,7 +594,7 @@ def build_contact():
             ]),
         ],
     }
-    page(
+    return page(
         path="contact/index.html",
         prefix="../",
         title="Contact & Directions | Rohit Health Care Center, Market Indaipur",
@@ -730,7 +731,7 @@ def build_indaipur():
             ]),
         ],
     }
-    page(
+    return page(
         path="indaipur/index.html",
         prefix="../",
         title="General Physician in Indaipur | Rohit Health Care Center, Market Indaipur",
@@ -758,7 +759,7 @@ def build_404():
     </div>
   </section>
 '''
-    page(
+    return page(
         path="404.html",
         prefix="",
         title="Page not found | Rohit Health Care Center",
@@ -778,6 +779,17 @@ def build_404():
 
 
 if __name__ == "__main__":
+    if "--check" in sys.argv:
+        _pagekit.CHECK_MODE = True
+        ok = all([
+            build_services(),
+            build_appointment(),
+            build_contact(),
+            build_indaipur(),
+            build_404(),
+        ])
+        print("generated pages are up to date" if ok else "generated pages are OUT OF DATE")
+        raise SystemExit(0 if ok else 1)
     build_services()
     build_appointment()
     build_contact()

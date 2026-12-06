@@ -7,6 +7,7 @@ import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+CHECK_MODE = False
 SITE = "https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital"
 
 SPRITE = (ROOT / "assets" / "img" / "icon-sprite.svg").read_text(encoding="utf-8").strip()
@@ -260,9 +261,17 @@ def page(*, path, prefix, title, description, canonical, og_image, jsonld, body,
 </html>
 '''
     target = ROOT / path
+    if CHECK_MODE:
+        existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+        if existing != html:
+            print(f"OUT OF DATE: {path}")
+            return False
+        print(f"up to date: {path}")
+        return True
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html, encoding="utf-8")
     print("wrote", path)
+    return True
 
 
 def breadcrumb(prefix, crumbs):

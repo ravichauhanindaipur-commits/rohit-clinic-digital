@@ -283,6 +283,16 @@ def main() -> int:
         check_page(page)
         print(f"  checked {page}")
 
+    # generated pages must match the generator output
+    import subprocess
+    gen = ROOT / "tools" / "build-pages.py"
+    if gen.is_file():
+        res = subprocess.run([sys.executable, str(gen), "--check"], cwd=str(ROOT),
+                             capture_output=True, text=True)
+        if res.returncode != 0:
+            err("tools/build-pages.py", "generated pages are out of date - run "
+                                        "`python tools/build-pages.py` and commit the result")
+
     # manifest + sitemap
     manifest = ROOT / "site.webmanifest"
     if manifest.is_file():
