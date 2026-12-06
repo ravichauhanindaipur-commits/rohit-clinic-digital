@@ -445,11 +445,16 @@ h4 { font-size: 1.02rem; }
   color: var(--muted);
   transition: background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
 }
+.lang-switch button {
+  color: var(--teal-900);
+}
 .lang-switch button[aria-pressed="true"] {
   background: var(--surface);
-  color: var(--teal-800);
+  color: var(--teal-900);
   box-shadow: var(--sh-xs);
 }
+.lang-switch button[aria-pressed="false"] { color: #3c5b57; }
+.lang-switch button:hover { color: var(--teal-900); }
 
 .nav__toggle {
   display: none;

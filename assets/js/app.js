@@ -127,6 +127,18 @@
   function initHeader() {
     var header = doc.querySelector("[data-header]");
     if (!header) return;
+    var sentinel = doc.querySelector("[data-scroll-sentinel]");
+    if (sentinel && typeof window.IntersectionObserver === "function") {
+      /* Intersection instead of scrollY: no forced reflow on every frame. */
+      var io = new IntersectionObserver(
+        function (entries) {
+          header.classList.toggle("is-stuck", !entries[0].isIntersecting);
+        },
+        { threshold: 0 }
+      );
+      io.observe(sentinel);
+      return;
+    }
     var ticking = false;
     function update() {
       header.classList.toggle("is-stuck", window.scrollY > 8);
@@ -347,6 +359,46 @@
     var lowPower = false;
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) lowPower = true;
     if (window.innerWidth < 640) lowPower = true;
+
+    /* On constrained devices the WebGL context is not created at all until
+       the visitor touches the hero: creating it (and compiling the shaders)
+       costs more than the effect is worth on a slow phone. The CSS accent
+       behind the canvas carries the motion until then. */
+    if (lowPower) {
+      var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
+      if (!stage) return;
+      var started = false;
+      var start = function () {
+        if (started) return;
+        started = true;
+        var gl = null;
+        try {
+          gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
+            || canvas.getContext("experimental-webgl");
+        } catch (err) {
+          gl = null;
+        }
+        if (!gl) return;
+        var s = doc.createElement("script");
+        s.src = new URL("scene3d.js", scriptEl ? scriptEl.src : baseUrl + "assets/js/app.js").href;
+        s.async = true;
+        s.onload = function () {
+          if (!window.RHC3D) return;
+          var scene = window.RHC3D.init(canvas, { lowPower: true, gl: gl });
+          if (!scene) return;
+          canvas.classList.add("is-live");
+          scene.play(1600);
+        };
+        doc.head.appendChild(s);
+      };
+      stage.addEventListener("pointerdown", start, { passive: true, once: true });
+      stage.addEventListener("touchstart", start, { passive: true, once: true });
+      stage.addEventListener("pointermove", function (event) {
+        if (event.pointerType === "touch") return;
+        start();
+      }, { passive: true });
+      return;
+    }
 
     /* The scene is loaded after the page has settled so it never competes
        with the critical rendering path. */

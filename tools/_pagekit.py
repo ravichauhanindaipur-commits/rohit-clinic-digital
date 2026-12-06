@@ -65,7 +65,7 @@ def header(prefix, home):
 
   <header class="site-header" data-header>
     <div class="container nav">
-      <a class="brand" href="{home}" aria-label="Rohit Health Care Center">
+      <a class="brand" href="{home}" >
         <span class="brand__mark"><svg aria-hidden="true"><use href="#i-cross"></use></svg></span>
         <span class="brand__text">
           <span class="brand__name">ROHIT HEALTH CARE CENTER</span>
@@ -253,6 +253,7 @@ def page(*, path, prefix, title, description, canonical, og_image, jsonld, body,
 </script>
 </head>
 <body>
+  <div data-scroll-sentinel aria-hidden="true" style="position:absolute;top:0;left:0;width:1px;height:1px"></div>
 {header(prefix, home)}
 <main id="main">
 {body}
