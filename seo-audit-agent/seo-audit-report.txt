@@ -1,41 +1,19 @@
 ROHIT CLINIC DIGITAL — SEO AUDIT REPORT
-Generated: 2026-10-30 00:11:51 IST
-======================================================
-Note: This tool checks publicly accessible HTML and does not edit or publish files.
+Generated: 2026-12-06T18:06:18+05:30
+Target: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+Diagnostic only; no live website files are modified.
 
-TARGET URL: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
-HTTP status: 200
-Final URL after redirects: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+Page HTTP status: 200
+robots.txt HTTP status: 200
+sitemap.xml HTTP status: 200
+Final URL: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+Title (72 characters): Rohit Health Care Center | General Physician in Indaipur, Ambedkar Nagar
+Meta description (152 characters): Rohit Health Care Center, Market Indaipur, Ambedkar Nagar. General Physician Dr. Ravi Chauhan. Call +91 96212 16695 or WhatsApp. Open daily 9 AM - 8 PM.
+Canonical URL: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+H1 headings: 1
+Images: 2; missing alt text: 0
+robots.txt Allow /: NO/NOT DECLARED
+robots.txt sitemap reference: YES
+URL entries found: 5
 
-ON-PAGE SEO
-Title (53 characters): Rohit Health Care Center | Dr. Ravi Chauhan, Indaipur
-Meta description (140 characters): Rohit Health Care Center, Market Indaipur, Ramnagar में सामान्य स्वास्थ्य परामर्श के लिए Dr. Ravi Chauhan से कॉल या WhatsApp पर संपर्क करें।
-Canonical: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
-Meta robots: index,follow,max-image-preview:large
-H1 count: 1
-  H1 1: स्वस्थ जीवन की ओर एक भरोसेमंद कदम
-H2 count: 6
-Images: 8 total; 0 missing alt text
-Links: 11 internal, 5 external
-Visible text estimate: 4864 characters
-
-RECOMMENDED ACTIONS
-- Title is present and within a practical length range.
-- Meta description is present and a practical length.
-- Keep clinic claims factual; do not add unsupported medical qualifications or promises.
-
-CHECK: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/robots.txt
-  HTTP status: 200
-  Content-Type: text/plain; charset=utf-8
-  robots.txt preview:
-    User-agent: *
-    Allow: /
-    
-    Sitemap: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/sitemap.xml
-
-CHECK: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/sitemap.xml
-  HTTP status: 200
-  Content-Type: application/xml
-  XML sitemap appears present; URL entries found: 1
-    https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
-
+AUDIT STATUS: PASS

@@ -1,0 +1,33 @@
+ROHIT CLINIC DIGITAL — MASTER SEO REPORT
+Generated: 2026-12-06T18:06:20+05:30
+Configured sub-agents: 1 (seo-audit-agent/main.py)
+Sub-agent exit code: 0
+
+VERIFICATION CHECKS:
+HTTP checks (page, robots.txt, sitemap.xml): PASS
+Sitemap contains at least one URL: PASS
+Title present: PASS
+Meta description present: PASS
+
+MASTER STATUS: SUCCESS
+
+SUB-AGENT REPORT:
+ROHIT CLINIC DIGITAL — SEO AUDIT REPORT
+Generated: 2026-12-06T18:06:18+05:30
+Target: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+Diagnostic only; no live website files are modified.
+
+Page HTTP status: 200
+robots.txt HTTP status: 200
+sitemap.xml HTTP status: 200
+Final URL: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+Title (72 characters): Rohit Health Care Center | General Physician in Indaipur, Ambedkar Nagar
+Meta description (152 characters): Rohit Health Care Center, Market Indaipur, Ambedkar Nagar. General Physician Dr. Ravi Chauhan. Call +91 96212 16695 or WhatsApp. Open daily 9 AM - 8 PM.
+Canonical URL: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/
+H1 headings: 1
+Images: 2; missing alt text: 0
+robots.txt Allow /: NO/NOT DECLARED
+robots.txt sitemap reference: YES
+URL entries found: 5
+
+AUDIT STATUS: PASS
