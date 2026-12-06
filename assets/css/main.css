@@ -1251,6 +1251,19 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
 }
 [data-reveal].is-revealed { opacity: 1; transform: none; }
 
+/* Staggering is done in CSS so the runtime never writes inline styles
+   (each write used to invalidate the whole document's style). */
+.grid > [data-reveal]:nth-child(1),
+.section-head[data-reveal] { --reveal-delay: 0ms; }
+.grid > [data-reveal]:nth-child(2) { --reveal-delay: 70ms; }
+.grid > [data-reveal]:nth-child(3) { --reveal-delay: 140ms; }
+.grid > [data-reveal]:nth-child(4) { --reveal-delay: 210ms; }
+.grid > [data-reveal]:nth-child(5) { --reveal-delay: 280ms; }
+.grid > [data-reveal]:nth-child(6) { --reveal-delay: 350ms; }
+.grid > [data-reveal]:nth-child(7) { --reveal-delay: 420ms; }
+.grid > [data-reveal]:nth-child(8) { --reveal-delay: 490ms; }
+.grid > [data-reveal]:nth-child(9) { --reveal-delay: 560ms; }
+
 /* ==========================================================================
    19. UTILITIES
    ========================================================================== */

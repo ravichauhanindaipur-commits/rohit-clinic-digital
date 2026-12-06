@@ -233,10 +233,10 @@
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
     );
-    for (var j = 0; j < items.length; j++) {
-      items[j].style.setProperty("--reveal-delay", (j % 6) * 70 + "ms");
-      io.observe(items[j]);
-    }
+    /* The stagger is expressed in CSS (nth-child) so no inline style is
+       written per element — writing them here triggered a full style
+       recalculation for every card. */
+    for (var j = 0; j < items.length; j++) io.observe(items[j]);
   }
 
   function initAnchors() {
@@ -705,18 +705,21 @@
     initLanguage();
     initHeader();
     initDrawer();
-    initReveal();
     initAnchors();
-    initTilt();
-    initHeroParallax();
     initAppointment();
-    /* Wait for load (plus an idle slot) before starting the WebGL scene. */
-    function startScene() {
+    /* Scroll reveal, 3D tilt and the WebGL scene are all deferred until
+       after load so they never compete with the critical rendering path. */
+    function startEnhancements() {
       var idle = window.requestIdleCallback || function (fn) { return window.setTimeout(fn, 400); };
+      idle(function () {
+        initReveal();
+        initTilt();
+        initHeroParallax();
+      });
       idle(function () { initScene(); });
     }
-    if (doc.readyState === "complete") startScene();
-    else window.addEventListener("load", startScene, { once: true });
+    if (doc.readyState === "complete") startEnhancements();
+    else window.addEventListener("load", startEnhancements, { once: true });
   }
 
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot);
