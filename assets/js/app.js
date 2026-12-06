@@ -345,17 +345,6 @@
 
     if (!window.WebGLRenderingContext) return;
 
-    /* Probe on the hero canvas itself: browsers limit the number of live
-       WebGL contexts, so no throw-away canvas is created. */
-    var gl = null;
-    try {
-      gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
-        || canvas.getContext("experimental-webgl");
-    } catch (err) {
-      gl = null;
-    }
-    if (!gl) return;
-
     var lowPower = false;
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) lowPower = true;
     if (window.innerWidth < 640) lowPower = true;
@@ -399,6 +388,17 @@
       }, { passive: true });
       return;
     }
+
+    /* Probe on the hero canvas itself: browsers limit the number of live
+       WebGL contexts, so no throw-away canvas is created. */
+    var gl = null;
+    try {
+      gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
+        || canvas.getContext("experimental-webgl");
+    } catch (err) {
+      gl = null;
+    }
+    if (!gl) return;
 
     /* The scene is loaded after the page has settled so it never competes
        with the critical rendering path. */
