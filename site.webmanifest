@@ -1,0 +1,18 @@
+{
+  "name": "Rohit Health Care Center",
+  "short_name": "Rohit Clinic",
+  "description": "General Physician and health consultation clinic at Market Indaipur, Ramnagar, Ambedkar Nagar, Uttar Pradesh. Open daily 9:00 AM - 8:00 PM.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5fbfa",
+  "theme_color": "#053f3c",
+  "lang": "hi",
+  "categories": ["health", "medical", "lifestyle"],
+  "icons": [
+    { "src": "assets/img/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

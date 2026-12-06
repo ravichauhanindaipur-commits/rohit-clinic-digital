@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
 
+# Search engines are welcome to index the public clinic information.
+# No patient data, forms or private paths are served from this site.
+
 Sitemap: https://ravichauhanindaipur-commits.github.io/rohit-clinic-digital/sitemap.xml
