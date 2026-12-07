@@ -614,6 +614,11 @@ h4 { font-size: 1.02rem; }
 .hero__canvas {
   position: absolute;
   inset: -6%;
+  /* The global `canvas { max-width: 100% }` reset would clamp this box to
+     the width of the stage and shift it off centre, so the canvas opts out.
+     `inset` places the box, and the explicit size keeps it square and
+     centred on the stage. */
+  max-width: none;
   width: 112%;
   height: 112%;
   border-radius: 50%;

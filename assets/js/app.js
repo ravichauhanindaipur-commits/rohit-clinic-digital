@@ -25,6 +25,16 @@
     ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
     : false;
 
+  /* Diagnostics for the 3D hero: which backend was chosen, whether the WebGL
+     path really drew, and whether the fallback had to take over. Read by the
+     test suite and by anyone debugging the scene in the console. */
+  window.RHC_SCENE = {
+    backend: null,
+    webglDrew: null,
+    fellBack: false,
+    lowPower: false
+  };
+
   var finePointer = window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)").matches : true;
 
   /* ===================================================================== */
@@ -477,6 +487,70 @@
     stage.addEventListener("touchstart", replay, { passive: true });
   }
 
+  /*
+   * A canvas element can only ever hold one kind of context: once a WebGL
+   * context has been created on it, asking for a 2D context returns null
+   * and the canvas is unusable for the 2D backend.
+   *
+   * The hero canvas is therefore replaced by an identical fresh element
+   * whenever the WebGL path has to be abandoned, so the 2D fallback can
+   * always take over. The copy keeps the class, the attributes and the
+   * inline style of the original.
+   */
+  function replaceCanvas(original) {
+    var next = doc.createElement("canvas");
+    for (var i = 0; i < original.attributes.length; i++) {
+      var attr = original.attributes[i];
+      next.setAttribute(attr.name, attr.value);
+    }
+    var style = original.getAttribute("style");
+    if (style) next.setAttribute("style", style);
+    if (original.parentNode) original.parentNode.replaceChild(next, original);
+    return next;
+  }
+
+  /*
+   * Releases a WebGL context so the browser can hand the slot to another
+   * page. Browsers only keep a handful of live contexts alive, and a
+   * replaced canvas would otherwise hold one for nothing.
+   */
+  function releaseContext(gl) {
+    if (!gl) return;
+    try {
+      var lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  /*
+   * Confirms that the WebGL path really put something on the canvas.
+   *
+   * A driver can hand out a context, compile the shaders and accept every
+   * draw call without ever putting a pixel on screen. Reading the drawing
+   * buffer back is the only reliable way to tell. The read has to happen
+   * in the same task as the draw, while the buffer is still intact.
+   */
+  function webglPainted(gl, canvas) {
+    try {
+      if (!gl || gl.isContextLost()) return false;
+      var w = canvas.width;
+      var h = canvas.height;
+      if (!w || !h) return false;
+      var pixels = new Uint8Array(w * h * 4);
+      gl.finish();
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      /* Any pixel with a visible alpha means the scene reached the screen. */
+      for (var i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] > 8) return true;
+      }
+      return false;
+    } catch (err) {
+      return false;
+    }
+  }
+
   function startSceneBackend(canvas, backend, gl) {
     var factory = backend === "webgl" ? window.RHC3D : window.RHC2D;
     if (!factory) return false;
@@ -489,15 +563,25 @@
     if (backend === "webgl") {
       /* Render one frame synchronously and read it back: some drivers
          create a context but never put anything on screen. */
+      var painted = false;
       try {
         scene.draw(performance.now());
+        painted = webglPainted(gl || canvas.getContext("webgl"), canvas);
       } catch (err) {
+        painted = false;
+      }
+      window.RHC_SCENE.webglDrew = painted;
+      if (!painted) {
         scene.stop();
         return false;
       }
     }
 
     canvas.classList.add("is-live");
+    /* Records which backend actually draws, so the state of the scene can be
+       read from the DOM (and asserted by the tests). */
+    canvas.setAttribute("data-scene-backend", backend);
+    window.RHC_SCENE.backend = backend;
     attachSceneInteraction(canvas, scene);
     return true;
   }
@@ -511,6 +595,7 @@
   function initScene() {
     var canvas = doc.querySelector("[data-scene]");
     if (!canvas) return;
+    window.RHC_SCENE.lowPower = lowPowerDevice();
 
     loadScript(sceneScriptUrl("scene-core.js"), function (ok) {
       if (!ok || !window.RHCCore) return;
@@ -527,6 +612,9 @@
       if (window.WebGLRenderingContext &&
           (forced === "webgl" || (!lowPowerDevice() && webglWorks()))) {
         try {
+          /* The context is premultiplied (the default) and the renderer
+             writes premultiplied colour, so the browser composites the
+             canvas over the page exactly once. */
           gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true })
             || canvas.getContext("experimental-webgl");
         } catch (err) {
@@ -538,7 +626,12 @@
       if (useWebGL) {
         loadScript(sceneScriptUrl("scene3d.js"), function (loaded) {
           if (loaded && startSceneBackend(canvas, "webgl", gl)) return;
-          /* WebGL did not deliver anything — fall back to the 2D backend. */
+          /* WebGL did not deliver anything — fall back to the 2D backend.
+             The canvas already owns a WebGL context, so it is replaced by a
+             fresh element that can hand out a 2D context. */
+          releaseContext(gl);
+          window.RHC_SCENE.fellBack = true;
+          canvas = replaceCanvas(canvas);
           loadScript(sceneScriptUrl("scene2d.js"), function (ok2) {
             if (ok2) startSceneBackend(canvas, "2d");
           });

@@ -1,24 +1,14 @@
-# SEO Audit Agent — Rohit Clinic Digital
+# SEO Audit Agent
 
-This is a safe, read-only SEO audit tool for the public GitHub Pages site. It checks:
-- HTTP status and final URL
-- title, meta description, canonical, robots meta
-- H1/H2 headings, image alt text, internal/external links
-- `robots.txt` and `sitemap.xml` HTTP responses and basic sitemap XML structure
+The SEO Audit sub-agent fetches the deployed Rohit Clinic Digital page, `robots.txt`, and `sitemap.xml`, checks title/meta description/canonical/headings/images/links, and writes `seo-audit-report.txt`.
 
-It **does not modify website files**, push commits, or submit indexing requests.
+The report ends with `AUDIT STATUS: PASS` or `AUDIT STATUS: FAIL`; the exit code follows the same verdict. Length observations (title and meta description length) are listed under `REVIEW:` and do not fail the audit, while missing metadata, a wrong canonical host, more than one H1, missing alt text, a `robots.txt` that blocks crawling, a missing sitemap reference and an empty sitemap do.
 
-## Run in Termux
+Run from repository root:
+
 ```bash
-cd ~/seo-audit-agent
-python -m pip install -r requirements.txt
-python main.py
+python -m pip install -r seo-audit-agent/requirements.txt
+python seo-audit-agent/main.py
 ```
 
-To audit another URL:
-```bash
-python main.py https://example.com/
-```
-
-The report is printed in the terminal and saved as `seo-audit-report.txt`.
-A successful audit does not guarantee Google indexing; Search Console's sitemap status can take time to update.
+This is diagnostic only and does not modify the live website.

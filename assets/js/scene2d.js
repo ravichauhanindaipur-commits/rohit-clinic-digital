@@ -79,10 +79,14 @@
 
     var needsResize = true;
     var dpr = 1;
+    /* The scale the canvas is currently drawn at. When the shared loop
+       reduces the scale to protect a slow device, the drawing buffer has to
+       be rebuilt at the new size. */
+    var currentScale = 1;
 
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.5) * loop.scale;
+      dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.5) * currentScale;
       var cw = Math.max(1, Math.round(rect.width * dpr));
       var ch = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -185,7 +189,15 @@
       ctx.restore();
     }
 
-    var loop = core.createLoop(function (now) { draw(now); }, { lowPower: lowPower });
+    var loop = core.createLoop(function (now, scale) {
+      /* The shared loop lowers the scale when the device cannot keep up;
+         the canvas is rebuilt at the new size before the next frame. */
+      if (typeof scale === "number" && scale !== currentScale) {
+        currentScale = scale;
+        needsResize = true;
+      }
+      draw(now);
+    }, { lowPower: lowPower });
 
     var reduced = window.matchMedia
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches

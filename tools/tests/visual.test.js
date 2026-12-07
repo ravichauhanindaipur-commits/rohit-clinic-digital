@@ -49,8 +49,10 @@ function check(name, cond, extra) {
       const canvas = document.querySelector("[data-scene]");
       if (!canvas) return { error: "no scene canvas" };
 
-      /* Which backend ended up drawing? */
-      const is2d = !!window.RHC2D && !window.RHC3D;
+      /* Which backend ended up drawing? The canvas carries the answer, so
+         the test does not have to guess from the loaded scripts. */
+      const backend = canvas.getAttribute("data-scene-backend");
+      const is2d = backend === "2d";
       const probe = document.createElement("canvas");
       probe.width = 32; probe.height = 32;
       const pgl = probe.getContext("webgl");
@@ -85,6 +87,21 @@ function check(name, cond, extra) {
         } catch (e) { webglUsable = false; }
       }
 
+      /* The geometry of the canvas relative to the stage it is painted in.
+         The canvas has to be square and centred on the stage: a reset that
+         clamps `max-width` would squeeze it and push it off centre. */
+      const stage = document.querySelector("[data-hero-stage]");
+      const cr = canvas.getBoundingClientRect();
+      const sr = stage ? stage.getBoundingClientRect() : null;
+      const geometry = sr ? {
+        canvasW: Math.round(cr.width),
+        canvasH: Math.round(cr.height),
+        offsetX: Math.round((cr.x + cr.width / 2) - (sr.x + sr.width / 2)),
+        offsetY: Math.round((cr.y + cr.height / 2) - (sr.y + sr.height / 2)),
+        stageW: Math.round(sr.width),
+        stageH: Math.round(sr.height),
+      } : null;
+
       /* Read the pixels the hero canvas actually produced. */
       let stats = null;
       if (is2d) {
@@ -106,11 +123,33 @@ function check(name, cond, extra) {
           else if (r > b + 25 && g > b + 10) gold++;
           else other++;
         }
-        stats = { painted, teal, gold, other, minX, maxX, minY, maxY, w: canvas.width, h: canvas.height };
+
+        /* How much of the 3D layer is actually visible around the portrait
+           card? A scene that is painted but hidden behind the photo is no
+           3D layer at all. */
+        const photo = document.querySelector(".hero__photo");
+        let visible = 0;
+        if (photo) {
+          const pr = photo.getBoundingClientRect();
+          const dpr = canvas.width / cr.width;
+          for (let y = 0; y < canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+              if (data[(y * canvas.width + x) * 4 + 3] < 12) continue;
+              const pageX = cr.left + x / dpr;
+              const pageY = cr.top + y / dpr;
+              if (pageX >= pr.left && pageX <= pr.right && pageY >= pr.top && pageY <= pr.bottom) continue;
+              visible++;
+            }
+          }
+        }
+        stats = { painted, teal, gold, other, minX, maxX, minY, maxY, w: canvas.width, h: canvas.height, visible };
       }
 
       return {
         live: canvas.classList.contains("is-live"),
+        backend,
+        diagnostics: window.RHC_SCENE || null,
+        geometry,
         w: canvas.width, h: canvas.height,
         hasCore: !!window.RHCCore,
         has2d: !!window.RHC2D,
@@ -124,7 +163,22 @@ function check(name, cond, extra) {
     check(vp.name + ": scene core loaded", info.hasCore === true);
     check(vp.name + ": a backend is available", info.has2d === true || info.has3d === true);
     check(vp.name + ": the hero canvas is marked live", info.live === true);
+    check(vp.name + ": the canvas reports the backend that draws", info.backend === "webgl" || info.backend === "2d", String(info.backend));
     check(vp.name + ": canvas has a real size", info.w > 100 && info.h > 100, info.w + "x" + info.h);
+
+    if (info.geometry) {
+      const g = info.geometry;
+      console.log("    canvas " + g.canvasW + "x" + g.canvasH + " in a stage of " + g.stageW + "x" + g.stageH +
+        ", centred " + g.offsetX + "/" + g.offsetY + "px");
+      check(vp.name + ": the canvas is square", Math.abs(g.canvasW - g.canvasH) <= 2,
+        g.canvasW + "x" + g.canvasH);
+      check(vp.name + ": the canvas is centred on the stage",
+        Math.abs(g.offsetX) <= 2 && Math.abs(g.offsetY) <= 2,
+        "offset " + g.offsetX + "/" + g.offsetY);
+      check(vp.name + ": the canvas bleeds past the stage on every side",
+        g.canvasW >= g.stageW && g.canvasH >= g.stageH,
+        g.canvasW + " vs " + g.stageW);
+    }
 
     if (info.stats) {
       const s = info.stats;
@@ -132,6 +186,8 @@ function check(name, cond, extra) {
       console.log("    painted " + s.painted + " px (" + (100 * s.painted / total).toFixed(1) +
         "% of the canvas), teal " + s.teal + ", gold " + s.gold + ", other " + s.other);
       console.log("    artwork box x=[" + s.minX + ".." + s.maxX + "] y=[" + s.minY + ".." + s.maxY + "]");
+      console.log("    visible around the portrait card: " + s.visible + " px (" +
+        (100 * s.visible / Math.max(1, s.painted)).toFixed(1) + "% of the scene)");
       check(vp.name + ": the 3D layer actually painted pixels", s.painted > 400, "painted=" + s.painted);
       check(vp.name + ": the artwork spans the frame horizontally",
         s.maxX - s.minX > s.w * 0.45, (s.maxX - s.minX) + " of " + s.w);
@@ -139,6 +195,11 @@ function check(name, cond, extra) {
         s.maxY - s.minY > s.h * 0.45, (s.maxY - s.minY) + " of " + s.h);
       check(vp.name + ": the artwork uses the brand teal", s.teal > s.painted * 0.35, "teal=" + s.teal);
       check(vp.name + ": the gold accents are present", s.gold > 0, "gold=" + s.gold);
+      /* The scene has to be seen: a helix that is painted but hidden behind
+         the portrait card is not a 3D layer. */
+      check(vp.name + ": the 3D layer is visible around the portrait card",
+        s.visible > s.painted * 0.04,
+        "visible=" + s.visible + " of " + s.painted);
     } else {
       console.log("    (WebGL backend active - pixels cannot be read back on this platform)");
       check(vp.name + ": WebGL path reported honestly", typeof info.webglUsable === "boolean");

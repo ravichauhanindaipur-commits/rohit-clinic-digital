@@ -68,8 +68,11 @@ for (const aspect of [1.0, 0.6, 0.75, 1.33, 1.9]) {
 }
 
 /* The helix must reach past the portrait card, otherwise the 3D layer is
-   completely hidden behind the photo. */
-const W = 520, H = 582;
+   completely hidden behind the photo.
+
+   The numbers below are the real ones: the hero canvas is 112% of a 520px
+   stage (so 582px square) and the portrait card is 62% of the stage. */
+const W = 582, H = 582;
 const camera = core.createCamera({ model });
 camera.resize(W, H);
 camera.setTransform(-0.16, 0.4, 0.05);
@@ -83,6 +86,8 @@ const photoEdge = (0.62 / 1.12) * (W / 2);
 console.log("\nhelix reaches " + edge.toFixed(0) + "px from the centre (portrait card edge at " +
   photoEdge.toFixed(0) + "px)");
 check("helix extends beyond the portrait card", edge > photoEdge + 5);
+check("the helix clears the portrait card by a visible margin", edge > photoEdge + 20,
+  (edge - photoEdge).toFixed(0) + "px of clearance");
 
 console.log(failures === 0 ? "\nALL PROJECTION TESTS PASSED" : "\n" + failures + " PROJECTION TEST FAILURE(S)");
 process.exit(failures === 0 ? 0 : 1);

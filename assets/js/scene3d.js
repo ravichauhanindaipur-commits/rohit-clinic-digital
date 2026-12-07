@@ -44,7 +44,10 @@
     "  vec3 col = base * (0.34 + 0.66 * lambert);",
     "  col += vec3(0.45, 0.95, 0.88) * rim * 0.45;",
     "  col += base * uGlow * (0.35 + 0.65 * depth);",
-    "  gl_FragColor = vec4(col, uOpacity);",
+    /* Premultiplied output: the canvas is composited over the page with
+       premultipliedAlpha, so the colour has to carry its own alpha and the
+       blending function must be (ONE, ONE_MINUS_SRC_ALPHA). */
+    "  gl_FragColor = vec4(col * uOpacity, uOpacity);",
     "}"
   ].join("\n");
 
@@ -56,6 +59,8 @@
     var gl = opts.gl || null;
     if (!gl) {
       try {
+        /* premultipliedAlpha matches the premultiplied fragment output and
+           the (ONE, ONE_MINUS_SRC_ALPHA) blending used below. */
         gl = canvas.getContext("webgl", { alpha: true, antialias: true, depth: true, premultipliedAlpha: true })
           || canvas.getContext("experimental-webgl", { alpha: true, antialias: true });
       } catch (err) {
@@ -189,17 +194,22 @@
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      /* Premultiplied-alpha blending, matching the fragment shader. */
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0, 0, 0, 0);
     }
 
     var needsResize = true;
+    /* The scale the canvas is currently drawn at. When the shared loop
+       reduces the scale to protect a slow device, the drawing buffer has to
+       be rebuilt at the new size. */
+    var currentScale = 1;
 
     /* Keeps the drawing buffer, the camera and the view/projection matrices
        in sync. Called on the first frame and whenever the canvas changes. */
     function resize() {
       var rect = canvas.getBoundingClientRect();
-      var dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25) * loop.scale;
+      var dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25) * currentScale;
       var cw = Math.max(1, Math.round(rect.width * dpr));
       var ch = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -264,7 +274,15 @@
       gl.drawArrays(gl.TRIANGLES, 0, mergedCount);
     }
 
-    var loop = core.createLoop(function (now) { draw(now); }, { lowPower: lowPower });
+    var loop = core.createLoop(function (now, scale) {
+      /* The shared loop lowers the scale when the device cannot keep up;
+         the canvas is rebuilt at the new size before the next frame. */
+      if (typeof scale === "number" && scale !== currentScale) {
+        currentScale = scale;
+        needsResize = true;
+      }
+      draw(now);
+    }, { lowPower: lowPower });
 
     try {
       setup();

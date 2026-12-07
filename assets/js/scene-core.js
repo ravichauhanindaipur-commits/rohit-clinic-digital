@@ -181,7 +181,7 @@
   const MODEL = {
     /* The helix is deliberately wider than the portrait card so the beads
        read as a distinct 3D layer around it instead of hiding behind it. */
-    radius: 1.5,
+    radius: 1.7,
     height: 3.4,
     /* Number of full turns of the double helix. */
     turns: 2.4,
@@ -317,7 +317,9 @@
       const nearest = Math.max(0.5, eyeZ - model.constants.radius);
       const vertExtent = (model.constants.height / 2 + 0.12) * focal / nearest;
       const horizExtent = (model.constants.radius + 0.12) * focal / nearest;
-      fitScale = Math.min((height * 0.47) / vertExtent, (width * 0.47) / horizExtent);
+      /* 0.5 leaves a small margin around the helix so the outermost beads
+         are never clipped by the edge of the canvas. */
+      fitScale = Math.min((height * 0.5) / vertExtent, (width * 0.5) / horizExtent);
       fitScale = Math.max(0.3, Math.min(1.8, fitScale));
 
       perspective(proj, fov, aspect, 0.1, 100);

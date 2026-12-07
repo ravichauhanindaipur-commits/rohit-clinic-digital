@@ -326,6 +326,95 @@ function note(msg) { console.log("  ....  " + msg); }
       /* --- appointment form ------------------------------------------- */
       const form = await page.$("[data-appointment-form]");
       if (form) {
+        /* the "copy details" button must put a readable summary on the
+           clipboard so a patient can paste it without a URL round-trip */
+        const client = await page.createCDPSession();
+        try {
+          await client.send("Browser.grantPermissions", {
+            origin: BASE,
+            permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
+          });
+        } catch (e) { /* permissions are best effort */ }
+
+        /* Fill the form in first, then press the button for real: the
+           clipboard API only accepts a write from a user gesture, so a
+           synthetic event would be refused by the browser. */
+        await page.evaluate(() => {
+          const f = document.querySelector("[data-appointment-form]");
+          f.querySelector("[name='patientName']").value = "कॉपी परीक्षण";
+          f.querySelector("[name='patientPhone']").value = "9123456789";
+        });
+        const copyBtn = await page.$("[data-copy-details]");
+        check(vp.name + "/" + p.name + ": the copy-details button exists", !!copyBtn);
+        if (copyBtn) {
+          /* The button is clicked in two deliberate steps.
+             The page scrolls smoothly (scroll-behavior: smooth on html), and
+             the button sits at the very bottom of a long page inside a
+             [data-reveal] block that slides 22px into place as it comes
+             into view. A smooth scroll of that distance takes well over a
+             second, during which the button's box moves in every frame.
+             Clicking through the locator API would compare two
+             consecutive animation frames and keep retrying until it
+             times out, and clicking through a raw element handle samples
+             the box once and fails outright if it is not clickable at
+             that instant. Both are defeated by the same animation.
+
+             So the scroll is done explicitly and instantly, the page is
+             given time to settle, and only then is the button clicked.
+             The click itself still goes through Puppeteer's mouse, so the
+             browser treats it as a real user gesture — which the clipboard
+             API requires before it will write anything. */
+          await page.evaluate(() => {
+            const el = document.querySelector("[data-copy-details]");
+            if (el) el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          });
+          /* Wait until the reveal transition has finished and the button
+             has stopped moving before the click is aimed at it. */
+          await page.waitForFunction(() => {
+            const el = document.querySelector("[data-copy-details]");
+            if (!el) return false;
+            const reveal = el.closest("[data-reveal]");
+            if (reveal && !reveal.classList.contains("is-revealed")) return false;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false;
+            if (r.top < 0 || r.bottom > window.innerHeight) return false;
+            return true;
+          }, { timeout: 15000, polling: 100 });
+          await copyBtn.click();
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        const copied = await page.evaluate(async () => {
+          let text = "";
+          try { text = await navigator.clipboard.readText(); } catch (e) { text = ""; }
+          return { text, status: (document.querySelector("[data-form-status]") || {}).textContent || "" };
+        });
+        check(vp.name + "/" + p.name + ": copied details contain the name and phone",
+          copied.text.indexOf("कॉपी परीक्षण") >= 0 && copied.text.indexOf("9123456789") >= 0,
+          copied.text.slice(0, 60));
+
+        /* The copy check filled the form in. Every field is reset so the
+           validation checks below start from an empty form again. */
+        await page.evaluate(() => {
+          const f = document.querySelector("[data-appointment-form]");
+          f.reset();
+          /* The status box is emptied without removing its children: the
+             site writes the icon and the message into [data-status-icon],
+             [data-status-title] and [data-status-body], so wiping the
+             textContent would delete them and every later status message
+             would render blank. */
+          const status = document.querySelector("[data-form-status]");
+          if (status) {
+            const title = status.querySelector("[data-status-title]");
+            const body = status.querySelector("[data-status-body]");
+            if (title) title.textContent = "";
+            if (body) body.textContent = "";
+            status.className = "form-status";
+          }
+          const fields = f.querySelectorAll("[data-field]");
+          for (let i = 0; i < fields.length; i++) fields[i].classList.remove("has-error");
+        });
+      }
+      if (form) {
         const result = await page.evaluate(() => {
           const f = document.querySelector("[data-appointment-form]");
           const status = document.querySelector("[data-form-status]");
@@ -335,6 +424,10 @@ function note(msg) { console.log("  ....  " + msg); }
           submit();
           out.emptyRejected = !!document.querySelector("[data-field='patientName'].has-error");
           out.emptyStatus = status.className;
+          /* The text the patient actually reads. It is captured as well as
+             the class, because a status box whose children were removed
+             still carries the right class while showing nothing at all. */
+          out.emptyText = (status.textContent || "").trim();
 
           f.querySelector("[name='patientName']").value = "रमेश कुमार";
           f.querySelector("[name='patientPhone']").value = "12345";
@@ -379,6 +472,27 @@ function note(msg) { console.log("  ....  " + msg); }
           /RHC-[A-Z0-9]+/.test(result.message));
         check(vp.name + "/" + p.name + ": the status never claims a confirmed booking",
           !/form-status--ok/.test(result.statusClass), result.statusClass);
+
+        /* The status box is the only place the patient is told what
+           happened, so it has to carry a real, visible message. Checking
+           the class alone is not enough: a status box whose children were
+           removed still shows the right class while rendering nothing. */
+        check(vp.name + "/" + p.name + ": the empty form shows a visible error",
+          /form-status--err/.test(result.emptyStatus) && /is-visible/.test(result.emptyStatus),
+          result.emptyStatus);
+        check(vp.name + "/" + p.name + ": the empty form explains the problem in words",
+          result.emptyText.length > 0, JSON.stringify(result.emptyText.slice(0, 60)));
+        check(vp.name + "/" + p.name + ": the hand-off message is readable text",
+          result.statusText.length > 0, JSON.stringify(result.statusText.slice(0, 60)));
+        /* The site has no booking endpoint, so the patient must be told to
+           send the message in WhatsApp themselves. "WhatsApp" is spelled the
+           same in both languages, so this holds whichever one is active. */
+        check(vp.name + "/" + p.name + ": the message tells the patient to send it in WhatsApp",
+          result.statusText.includes("WhatsApp"), JSON.stringify(result.statusText.slice(0, 60)));
+        /* No wording anywhere may promise a confirmed appointment. */
+        check(vp.name + "/" + p.name + ": the status text never promises a confirmed booking",
+          !/Request received|अनुरोध दर्ज हो गया|booking confirmed/i.test(result.statusText),
+          JSON.stringify(result.statusText.slice(0, 60)));
         check(vp.name + "/" + p.name + ": the honeypot blocks the request", result.honeypotBlocked);
       }
 

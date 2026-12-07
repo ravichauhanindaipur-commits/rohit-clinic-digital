@@ -9,6 +9,9 @@ from it at runtime).
 
 ## 1. Verified details (already filled in)
 
+These are the only contact details published by the site. No other number,
+address, e-mail address or map pin has been invented.
+
 | Field | Value | Where it is used |
 | --- | --- | --- |
 | Clinic name | Rohit Health Care Center | Header, footer, structured data |
@@ -19,8 +22,13 @@ from it at runtime).
 | Address | Market Indaipur, Ramnagar, Ambedkar Nagar, Uttar Pradesh, India | Contact card, footer, structured data |
 | Hours | 9:00 AM – 8:00 PM, every day | Top bar, contact card, structured data |
 
-These are the only contact details published by the site. No other number,
-address, e-mail address or map pin has been invented.
+**Where each value lives**
+
+| Value | File and line |
+| --- | --- |
+| `phone`, `phoneDisplay`, `whatsapp` | `assets/js/site.config.js` → `contact` |
+| `street`, `locality`, `district`, `region`, `full`, `fullHi` | `assets/js/site.config.js` → `address` |
+| `display`, `displayHi`, `schema` | `assets/js/site.config.js` → `hours` |
 
 ---
 
@@ -29,6 +37,11 @@ address, e-mail address or map pin has been invented.
 Three pieces of information have **not** been supplied, so they are left empty
 in `assets/js/site.config.js` and documented here. Each one is a single line to
 fill in; the site behaves correctly (and honestly) while it is empty.
+
+`tools/check-site.py` now verifies that the `features` summary at the bottom of
+`site.config.js` agrees with these three values, so the summary cannot quietly
+drift out of date. It also checks that a configured booking endpoint is
+reachable under the site's own Content-Security-Policy.
 
 ### 2.1 Booking backend endpoint — `bookingEndpoint: ""`
 
@@ -68,13 +81,18 @@ anything else shows a neutral error and offers the WhatsApp/call fallback.
    commit it (`.env` is already ignored).
 4. Update `features.booking` to `"endpoint"`.
 
+Steps 2 and 4 are enforced: `python tools/check-site.py` fails if the endpoint
+host is missing from `connect-src`, or if `features.booking` still says
+`"whatsapp"`.
+
 ### 2.2 Clinic e-mail address — `contact.email: ""`
 
 **Status: no e-mail address has been published by the clinic.**
 
 While it is empty the site shows **no e-mail link at all**: every element
 marked `data-mail-link` is removed from the page, so there is no dead
-`mailto:` link and no invented address.
+`mailto:` link and no invented address. `tools/check-site.py` fails the build
+if a `mailto:` link ever reaches a public page while no e-mail is configured.
 
 **To complete it:** set `contact.email` and set `features.email` to `true`.
 The contact card and the footer will then link to it automatically.
@@ -95,6 +113,17 @@ for the area, not an exact clinic pin"*.
 2. Set `features.mapPin` to `true`.
 3. If the embed URL uses a different host, add it to `frame-src` in the CSP
    (same two files as above).
+
+### 2.4 What still needs an answer
+
+Everything else on the site is finished and verified. Only the three values
+above are missing, and each is a single line in `assets/js/site.config.js`.
+
+| # | Value needed | Where it goes | Consequence while empty |
+| --- | --- | --- | --- |
+| 1 | Appointment API URL | `bookingEndpoint` | Requests are prepared for WhatsApp; nothing is transmitted |
+| 2 | Clinic e-mail address | `contact.email` | No e-mail link is shown at all |
+| 3 | Google Maps place + embed URL | `maps.pinUrl`, `maps.embedPinUrl` | Links point at an area search and say so plainly |
 
 ---
 
@@ -168,11 +197,43 @@ and the animation policy) and rendered by two interchangeable backends:
 | `assets/js/scene3d.js` | WebGL backend — one draw call for the whole helix |
 | `assets/js/scene2d.js` | Canvas 2D backend — universal fallback |
 
-`assets/js/app.js` picks the WebGL backend when a probe confirms that the
-implementation really renders, and falls back to the Canvas 2D backend
-otherwise (so a device with a broken or blocklisted WebGL still shows the 3D
-layer). To restyle the scene, change the palette and the geometry constants in
-`scene-core.js` — both backends follow.
+`assets/js/app.js` picks the backend like this:
+
+1. `webglWorks()` renders a test triangle on a throwaway canvas and reads the
+   pixels back. A driver that hands out a context but never puts anything on
+   screen fails this probe.
+2. If the probe passes, the WebGL backend is loaded and the first real frame
+   is **also** read back from the hero canvas. If that frame is blank the
+   WebGL context is released, the canvas element is replaced by an identical
+   fresh one (a canvas can only ever hold one context type) and the Canvas 2D
+   backend takes over.
+3. The hero therefore never shows an empty area, whichever path the device
+   takes.
+
+The chosen backend is recorded on the canvas element as
+`data-scene-backend="webgl"` or `data-scene-backend="2d"`, and the same
+information is available in the console as `window.RHC_SCENE`:
+
+```js
+window.RHC_SCENE = { backend, webglDrew, fellBack, lowPower };
+```
+
+To restyle the scene, change the palette and the geometry constants in
+`scene-core.js` — both backends follow. `MODEL.radius` controls how far the
+helix reaches past the portrait card, and `MODEL.height` how tall it is; the
+camera fits the result to the canvas at every aspect ratio.
+
+### 3.6 Choosing a backend explicitly
+
+`assets/js/site.config.js` → `sceneBackend`:
+
+| Value | Behaviour |
+| --- | --- |
+| `"auto"` (default) | Probe WebGL, fall back to Canvas 2D if it cannot render |
+| `"webgl"` | Always try WebGL first |
+| `"2d"` | Always use the Canvas 2D backend |
+
+Use `"2d"` if a device's WebGL driver misbehaves.
 
 ---
 
@@ -184,8 +245,9 @@ python tools/build-pages.py --check   # committed pages match the generator
 ```
 
 `check-site.py` also fails if placeholder or example content ("example.com",
-"TODO", "lorem ipsum") reaches a public page, or if a `mailto:` link is
-published while no e-mail is configured.
+"TODO", "lorem ipsum") reaches a public page, if a `mailto:` link is published
+while no e-mail is configured, if the `features` summary disagrees with the
+configuration, or if a configured booking endpoint is blocked by the CSP.
 
 Then:
 
@@ -203,6 +265,30 @@ Then:
    python master-aco-agent/main.py
    ```
 7. Submit/refresh the sitemap in Google Search Console.
+
+### 4.1 Browser test suite (optional, developer-only)
+
+The site has **no runtime dependencies**. The tests under `tools/tests/` are
+only needed when changing the code:
+
+```bash
+npm install jsdom puppeteer-core        # dev-only
+python3 -m http.server 8765 --bind 127.0.0.1 &
+
+node tools/tests/dom.test.js            # DOM behaviour (jsdom)
+node tools/tests/scene3d.test.js        # WebGL engine against a mock context
+node tools/tests/projection.test.js     # 3D projection maths
+node tools/tests/visual.test.js         # real browser: reads the hero pixels
+node tools/tests/scene-backend.test.js  # real browser: forces WebGL and checks
+                                       # that the fallback works when needed
+node tools/tests/browser.test.js        # real browser: layout and a11y
+node tools/tests/production-audit.test.js # full production audit
+node tools/tests/security.test.js       # CSP, no inline scripts, no storage
+```
+
+`visual.test.js` asserts that the 3D layer is really visible around the
+portrait card, and `scene-backend.test.js` asserts that a device which cannot
+rasterise WebGL ends up on the Canvas 2D fallback instead of an empty hero.
 
 ---
 

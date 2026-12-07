@@ -87,6 +87,8 @@ function check(name, cond, extra) {
         hasRHC3D: !!window.RHC3D,
         hasCore: !!window.RHCCore,
         live: c.classList.contains("is-live"),
+        backend: c.getAttribute("data-scene-backend"),
+        diagnostics: window.RHC_SCENE || null,
         w: c.width,
         h: c.height,
         hasContext: !!gl,
@@ -96,14 +98,42 @@ function check(name, cond, extra) {
       };
     });
 
+    /* The platform may not be able to rasterise WebGL at all (a software
+       rasteriser that hands out a context but never puts anything on
+       screen). In that case the site is expected to notice and fall back to
+       the Canvas 2D backend — that is exactly what must be asserted here. */
+    const webglUsable = state.diagnostics && state.diagnostics.webglDrew === true;
+
     check(vp.name + ": the WebGL backend was loaded", state.hasRHC3D === true);
     check(vp.name + ": the shared scene core is present", state.hasCore === true);
-    check(vp.name + ": a WebGL context exists", state.hasContext === true, String(state.renderer));
-    check(vp.name + ": the WebGL canvas was sized", state.w > 100 && state.h > 100, state.w + "x" + state.h);
-    /* 37442 = CONTEXT_LOST_WEBGL: this platform drops the context on its own,
-       which is a platform event rather than a defect in the renderer. */
-    check(vp.name + ": no GL errors", state.glError === 0 || state.glError === 37442,
-      String(state.glError));
+    check(vp.name + ": the scene reports a live backend", state.backend === "webgl" || state.backend === "2d", String(state.backend));
+    check(vp.name + ": the hero canvas is marked live", state.live === true);
+    check(vp.name + ": the canvas was sized", state.w > 100 && state.h > 100, state.w + "x" + state.h);
+
+    if (webglUsable) {
+      check(vp.name + ": a WebGL context exists", state.hasContext === true, String(state.renderer));
+      /* 37442 = CONTEXT_LOST_WEBGL: this platform drops the context on its
+         own, which is a platform event rather than a defect in the
+         renderer. */
+      check(vp.name + ": no GL errors", state.glError === 0 || state.glError === 37442, String(state.glError));
+      check(vp.name + ": the WebGL backend is the one drawing", state.backend === "webgl", String(state.backend));
+    } else {
+      console.log("    (this platform cannot rasterise WebGL — the fallback is under test)");
+      check(vp.name + ": the WebGL attempt was detected as blank", state.diagnostics.webglDrew === false);
+      check(vp.name + ": the site fell back to the Canvas 2D backend", state.backend === "2d", String(state.backend));
+      check(vp.name + ": the fallback is reported", state.diagnostics.fellBack === true);
+      /* The 2D backend must really have drawn something. */
+      const painted = await page.evaluate(() => {
+        const c = document.querySelector("[data-scene]");
+        const ctx = c.getContext("2d");
+        if (!ctx) return -1;
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 12) n++;
+        return n;
+      });
+      check(vp.name + ": the fallback really painted the scene", painted > 400, "painted=" + painted);
+    }
     check(vp.name + ": no runtime errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 
     /* A context loss must be handled gracefully, not crash the page. */

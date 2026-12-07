@@ -1,7 +1,17 @@
-const { JSDOM, VirtualConsole } = require("jsdom");
+const { JSDOM, VirtualConsole, ResourceLoader } = require("jsdom");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
+
+/* Only the site's own files are loaded. The pages embed a Google Maps frame:
+   fetching it would run Google's own scripts inside jsdom, which leaves the
+   document in "loading" state and the deferred site scripts never run. */
+class LocalOnlyLoader extends ResourceLoader {
+  fetch(url, options) {
+    if (url.startsWith("file://")) return super.fetch(url, options);
+    return Promise.resolve(Buffer.from(""));
+  }
+}
 const pages = ["index.html", "services/index.html", "appointment/index.html", "contact/index.html", "indaipur/index.html", "404.html"];
 
 let failures = 0;
@@ -28,7 +38,7 @@ function check(name, cond, extra) {
 
     const dom = await JSDOM.fromFile(path.join(ROOT, p), {
       runScripts: "dangerously",
-      resources: "usable",
+      resources: new LocalOnlyLoader(),
       pretendToBeVisual: true,
       virtualConsole: vc,
     });

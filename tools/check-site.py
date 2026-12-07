@@ -290,6 +290,70 @@ def check_page(rel: str) -> None:
             err(rel, f"missing asset -> {rel_path}")
 
 
+def check_config() -> None:
+    """The `features` block in site.config.js is the machine-readable summary
+    of which integrations are live. It is what CONFIGURATION.md tells the
+    clinic administrator to update, so it has to agree with the values it
+    summarises — otherwise the summary quietly lies.
+    """
+    rel = "assets/js/site.config.js"
+    path = ROOT / rel
+    if not path.is_file():
+        err(rel, "file missing")
+        return
+
+    source = path.read_text(encoding="utf-8")
+
+    def literal(pattern: str) -> str | None:
+        m = re.search(pattern, source)
+        return m.group(1) if m else None
+
+    email = literal(r"email:\s*\"([^\"]*)\"")
+    pin = literal(r"pinUrl:\s*\"([^\"]*)\"")
+    endpoint = literal(r"bookingEndpoint:\s*\"([^\"]*)\"")
+    flag_email = literal(r"email:\s*(true|false)\s*,\s*//\s*true when contact\.email")
+    flag_pin = literal(r"mapPin:\s*(true|false)")
+    flag_booking = literal(r"booking:\s*\"([^\"]*)\"")
+
+    if None in (email, pin, endpoint, flag_email, flag_pin, flag_booking):
+        err(rel, "could not read the configuration values or the features summary")
+        return
+
+    if (flag_email == "true") != bool(email):
+        err(rel, f"features.email is {flag_email} but contact.email is "
+                 f"{'set' if email else 'empty'} — keep the two in sync")
+    if (flag_pin == "true") != bool(pin):
+        err(rel, f"features.mapPin is {flag_pin} but maps.pinUrl is "
+                 f"{'set' if pin else 'empty'} — keep the two in sync")
+    expected_booking = "endpoint" if endpoint else "whatsapp"
+    if flag_booking != expected_booking:
+        err(rel, f"features.booking is \"{flag_booking}\" but the booking "
+                 f"endpoint is {'configured' if endpoint else 'not configured'} — "
+                 f"it should be \"{expected_booking}\"")
+
+    # An endpoint the browser is not allowed to reach would fail at runtime.
+    if endpoint:
+        origin = urlparse(endpoint).netloc
+        if not origin:
+            err(rel, f"bookingEndpoint is not a usable URL: {endpoint}")
+        else:
+            csp = ""
+            for page in PAGES:
+                html = (ROOT / page).read_text(encoding="utf-8")
+                m = re.search(r"http-equiv=\"Content-Security-Policy\"[^>]*content=\"([^\"]*)\"", html)
+                if m:
+                    csp = m.group(1)
+                    break
+            if csp and "connect-src" in csp:
+                allowed = re.search(r"connect-src([^;]*)", csp)
+                if allowed and origin not in allowed.group(1):
+                    err(rel, f"bookingEndpoint host \"{origin}\" is not allowed by "
+                             f"connect-src — add it to the Content-Security-Policy "
+                             f"in index.html and in tools/_pagekit.py")
+
+    print("  checked assets/js/site.config.js (features summary in sync)")
+
+
 def main() -> int:
     print("Rohit Clinic Digital — site checks")
     print("=" * 60)
@@ -359,6 +423,8 @@ def main() -> int:
         print("  checked assets/js/*.js (node --check)")
     else:
         warn("assets/js", "node not available — skipped JS syntax check")
+
+    check_config()
 
     print("=" * 60)
     for w in warnings:
