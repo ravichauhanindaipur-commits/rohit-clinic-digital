@@ -41,7 +41,11 @@ dependency — the site is a folder of files that GitHub Pages serves directly.
 ├── sitemap.xml                 # 5 URLs with lastmod/priority
 ├── site.webmanifest            # PWA manifest
 ├── google7bb1b72677312cbc.html # Google Search Console verification (unchanged)
-├── doctor-patient-consultation.png  # Original clinic photo (kept, still referenced)
+├── doctor-patient-consultation.png  # Original clinic photo (kept for reference)
+├── seo-audit-report.txt         # Copy of the latest SEO audit (generated, see below)
+├── README-INSTALL.txt         # How to install and run the Master SEO + Master ACO agents
+├── README-REPAIR-HI.txt       # हिंदी में तीनों एजेंट के सुधार का सार
+├── SOURCE_VERIFICATION.txt    # What the delivered package was checked for
 │
 ├── assets/
 │   ├── css/main.css            # Design tokens + all components + responsive rules
@@ -57,11 +61,20 @@ dependency — the site is a folder of files that GitHub Pages serves directly.
 ├── tools/
 │   ├── _pagekit.py             # Shared header/footer/sprite template
 │   ├── build-pages.py          # Regenerates the supporting pages
-│   └── check-site.py           # ⭐ Automated pre-deploy validation suite
+│   ├── check-site.py           # ⭐ Automated pre-deploy validation suite
+│   └── tests/                  # Optional developer test harness (see below)
+│       ├── dom.test.js         # Behaviour in jsdom: nav, language, forms
+│       ├── scene3d.test.js     # WebGL engine against a mock context
+│       ├── projection.test.js  # 3D projection maths
+│       ├── visual.test.js      # Real browser: reads the hero pixels
+│       ├── scene-backend.test.js # Forces WebGL, checks the 2D fallback
+│       ├── browser.test.js     # 6 pages x 3 viewports in Chromium
+│       ├── production-audit.test.js # Full production audit
+│       └── security.test.js    # CSP, inline scripts, storage, HTTPS
 │
-├── seo-audit-agent/            # Existing SEO audit sub-agent (unchanged workflow)
-├── master-seo-agent/           # Existing master SEO runner
-└── master-aco-agent/           # Existing joint SEO + ACO orchestrator
+├── seo-audit-agent/            # SEO audit sub-agent (diagnostic, writes its own report)
+├── master-seo-agent/           # Master SEO runner (executes the sub-agent, verifies the report)
+└── master-aco-agent/           # Joint SEO + ACO orchestrator (read-only, audits the live site)
 ```
 
 ---
@@ -82,7 +95,10 @@ python tools/build-pages.py --check
 cd tools/tests && npm install
 npm test            # DOM behaviour, 3D engine, projection maths
 npm run test:visual # real-browser pixel verification of the 3D hero
+npm run test:backend # forces WebGL and checks the Canvas 2D fallback
 npm run test:browser # 6 pages x 3 viewports in Chromium
+npm run test:audit  # full production audit
+npm run test:security # CSP, inline scripts, storage, HTTPS
 
 # Existing diagnostic agents (read-only; they audit the live deployment)
 python -m pip install requests beautifulsoup4
@@ -143,7 +159,9 @@ WhatsApp themselves — useful when they do not want personal data in a link.
   `Esc` handling.
 * All form controls labelled; errors announced via `role="alert"` /
   `aria-live="polite"`; invalid fields marked `aria-invalid`.
-* `prefers-reduced-motion` disables the 3D scene, reveals, tilt and parallax.
+* `prefers-reduced-motion` stops the 3D scene from animating and disables
+  reveals, tilt and parallax. The hero still shows one composed frame of the
+  scene, so the design is unchanged — only the motion is withheld.
 * `prefers-contrast: more` increases border and muted-text contrast.
 * All decorative SVG icons are `aria-hidden`; meaningful ones are labelled.
 
@@ -155,7 +173,7 @@ WhatsApp themselves — useful when they do not want personal data in a link.
 * The 3D scene starts after the `load` event so it never competes with the
   critical rendering path. The whole helix is merged into a **single draw
   call**, the frame rate is capped at 30 fps (24 fps on low-power devices) and
-  the device pixel ratio is capped at 1.25x.
+  the device pixel ratio is capped at 1.25x (1.5x on the Canvas 2D fallback).
 * Two interchangeable backends share one model, camera and lighting model
   (`assets/js/scene-core.js`): a WebGL renderer and a Canvas 2D renderer.
   `app.js` probes WebGL with a real pixel read-back and only uses it when the
@@ -177,6 +195,23 @@ No analytics, no trackers, no cookies. The only third-party request the site
 makes is the embedded Google Map, which is lazy-loaded. Patient details are
 never logged by the site and are not placed in URLs unless the patient chooses
 the WhatsApp hand-off.
+
+## Diagnostic agents — the three documentation files
+
+The repository root carries three plain-text notes that came with the
+Master SEO + Master ACO package. They are documentation only; nothing on the
+site depends on them.
+
+| File | What it is |
+| --- | --- |
+| `README-INSTALL.txt` | How to install the dependencies and run the joint Master SEO + Master ACO check from the repository root. |
+| `README-REPAIR-HI.txt` | The same delivery described in Hindi: which three agents are included and what was repaired in each. |
+| `SOURCE_VERIFICATION.txt` | The checklist the delivered package was verified against, and the one limitation of that verification. |
+
+The agents themselves live in `seo-audit-agent/`, `master-seo-agent/` and
+`master-aco-agent/`. Each writes its own report next to itself, so
+`seo-audit-agent/seo-audit-report.txt` is the current audit; the copy in the
+repository root is a convenience duplicate of that same report.
 
 ---
 

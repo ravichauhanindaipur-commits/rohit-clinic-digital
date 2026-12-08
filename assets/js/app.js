@@ -473,6 +473,12 @@
 
   function attachSceneInteraction(canvas, scene) {
     if (!scene || !scene.play) return;
+    /* The backends already honour prefers-reduced-motion: they draw a single
+       composed frame and never start the loop. Without this guard the pointer
+       handlers below would still replay the animation, so a visitor who asked
+       for reduced motion would get the moving scene anyway. The frame stays
+       on screen; only the motion is withheld. */
+    if (reduceMotion) return;
     var stage = canvas.closest("[data-hero-stage]") || canvas.parentNode;
     if (!stage) return;
     var last = 0;

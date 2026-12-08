@@ -326,6 +326,10 @@ h4 { font-size: 1.02rem; }
 }
 .topbar__items { display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; }
 .topbar__item { display: inline-flex; align-items: center; gap: 0.45rem; }
+/* The phone link is a real target, so it gets the 24px minimum height the
+   other tap targets on the site already use (WCAG 2.2, 2.5.8). The plain
+   text items are not interactive and keep their natural line height. */
+.topbar__item:is(a, button) { min-height: 24px; }
 .topbar__item svg { width: 1em; height: 1em; color: var(--teal-300); }
 .topbar a:hover { color: #fff; }
 .topbar__lang { display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -1252,6 +1256,9 @@ input::placeholder, textarea::placeholder { color: #9ab3af; }
 .breadcrumb ol { display: flex; flex-wrap: wrap; gap: 0.45rem; font-size: 0.85rem; color: var(--muted); }
 .breadcrumb li { display: inline-flex; align-items: center; gap: 0.45rem; }
 .breadcrumb li + li::before { content: "/"; color: var(--muted-soft); }
+/* The breadcrumb links are tappable, so they get the 24px minimum height
+   used by the other targets on the site (WCAG 2.2, 2.5.8). */
+.breadcrumb a { display: inline-flex; align-items: center; min-height: 24px; }
 .breadcrumb a:hover { color: var(--teal-700); }
 .breadcrumb [aria-current="page"] { color: var(--ink-800); font-weight: 600; }
 

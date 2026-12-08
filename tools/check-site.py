@@ -39,6 +39,22 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
 errors: list[str] = []
 warnings: list[str] = []
 
+# The visible text of every FAQ question and answer, per page. The FAQ is
+# bilingual: both languages stay in the DOM and CSS shows one of them, so
+# every language variant counts as visible content.
+FAQ_VISIBLE: dict[str, list[str]] = {}
+
+
+def collect_faq_visible(rel: str, html: str) -> list[str]:
+    """The text a visitor can actually read in the page's FAQ blocks."""
+    texts: list[str] = []
+    for block in re.findall(r"<details[^>]*>.*?</details>", html, re.S):
+        for span in re.findall(r'data-t="(?:hi|en)"[^>]*>(.*?)</span>', block, re.S):
+            plain = re.sub(r"<[^>]+>", "", span).strip()
+            if plain:
+                texts.append(plain)
+    return texts
+
 
 def err(page: str, msg: str) -> None:
     errors.append(f"[{page}] {msg}")
@@ -147,6 +163,7 @@ def check_page(rel: str) -> None:
     html = path.read_text(encoding="utf-8")
     a = Audit()
     a.feed(html)
+    FAQ_VISIBLE[rel] = collect_faq_visible(rel, html)
 
     for leftover in a.stack:
         err(rel, f"unclosed <{leftover}>")
@@ -215,6 +232,28 @@ def check_page(rel: str) -> None:
         else:
             if rel != "404.html" and "BreadcrumbList" not in types:
                 err(rel, "JSON-LD missing BreadcrumbList")
+
+        # --- FAQ schema must match the visible FAQ ------------------------
+        # Google only grants a FAQ rich result when the marked-up question
+        # and answer are actually visible on the page. The visible FAQ is
+        # bilingual (both languages stay in the DOM), so every schema
+        # question and answer has to appear in one of the visible spans.
+        faq_questions = []
+        for node in graph:
+            if node.get("@type") == "FAQPage":
+                for item in node.get("mainEntity", []):
+                    question = (item.get("name") or "").strip()
+                    answer = ((item.get("acceptedAnswer") or {}).get("text") or "").strip()
+                    faq_questions.append((question, answer))
+        if faq_questions:
+            visible = {t.strip() for t in FAQ_VISIBLE.get(rel, [])}
+            if not visible:
+                err(rel, "JSON-LD FAQPage present but the page shows no FAQ")
+            for question, answer in faq_questions:
+                if question not in visible:
+                    err(rel, "FAQ schema question is not visible on the page: " + question[:70])
+                if answer not in visible:
+                    err(rel, "FAQ schema answer is not visible on the page: " + answer[:70])
             if not any(n.get("@type") in ("MedicalClinic", "WebPage") for n in graph):
                 warn(rel, "JSON-LD has no MedicalClinic reference")
 
